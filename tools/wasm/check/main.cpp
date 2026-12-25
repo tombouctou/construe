@@ -268,7 +268,14 @@ private:
     }
     void result(const std::string& what, BoolKind kind, const Shape& a, const Shape& b, double volume, double scale) {
         const Shape s = take(what, k_.boolean(kind, a, b));
+        intact(what + ": first operand", a);
+        intact(what + ": second operand", b);
         if (!s.null()) body(what, s, volume, scale);
+    }
+    // The validity of a shape is computed once and kept, so a damaged operand is seen only on its copy.
+    void intact(const std::string& what, const Shape& s) {
+        ++checks;
+        if (auto r = k_.transform(s, kernel::Motion{}); !r) fail(what + " is damaged: " + text(r.error()));
     }
 
     // The union of the console example: a box 10x20x30 with 1 mm fillets, whose parts give the warnings of OCCT.

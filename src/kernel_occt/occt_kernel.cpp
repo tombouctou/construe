@@ -1560,8 +1560,14 @@ public:
             if (!atSeam) keep.Add(e);
         }
         try {
-            ShapeUpgrade_UnifySameDomain unify(sd->shape, true, true, false);
-            unify.KeepShapes(keep);
+            // The unification writes pcurves into the edges it is given, and the edges a boolean did not split belong
+            // to its operands too: without a copy the operands become invalid.
+            BRepBuilderAPI_Copy copy(sd->shape, false, false);
+            if (!copy.IsDone()) return;
+            TopTools_MapOfShape keepCopies;
+            for (TopTools_MapOfShape::Iterator it(keep); it.More(); it.Next()) keepCopies.Add(copy.ModifiedShape(it.Value()));
+            ShapeUpgrade_UnifySameDomain unify(copy.Shape(), true, true, false);
+            unify.KeepShapes(keepCopies);
             unify.Build();
             auto merged = makeShapeData(solidsOf(unify.Shape()));
             if (merged->solids.size() != sd->solids.size() || merged->faces.Extent() >= sd->faces.Extent()) return;
@@ -1570,7 +1576,7 @@ public:
             out.faceOrigins.assign(size_t(merged->faces.Extent()), {});
             out.deletedFaces = r.history.deletedFaces;
             for (int f = 1; f <= sd->faces.Extent(); ++f) {
-                TopoDS_Shape to = sd->faces(f);
+                TopoDS_Shape to = copy.ModifiedShape(sd->faces(f));
                 if (!h.IsNull()) {
                     if (h->IsRemoved(to)) return;
                     const TopTools_ListOfShape& m = h->Modified(to);
@@ -3284,7 +3290,8 @@ public:
         const auto solids = D(s).solids;
         if (solids.size() != 1) return s;
         try {
-            ShapeUpgrade_UnifySameDomain unify(solids.front(), true, true, false);
+            BRepBuilderAPI_Copy copy(solids.front(), false, false);
+            ShapeUpgrade_UnifySameDomain unify(copy.Shape(), true, true, false);
             unify.Build();
             TopoDS_Shape merged = unify.Shape();
             if (sharesSurfaceAcrossEdge(merged)) {
