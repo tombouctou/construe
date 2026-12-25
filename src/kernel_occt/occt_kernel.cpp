@@ -1461,7 +1461,7 @@ public:
             log::write(log::Level::Debug, std::string("kernel.") + name + ": degenerated edges without direction: " + std::to_string(degenerated));
         if (real.empty()) return;
         op.ClearWarnings();
-        for (const auto& a : real) op.AddWarning(a);
+        for (const auto& a : real) op.GetReport()->AddAlert(Message_Warning, a);
         std::ostringstream w;
         op.DumpWarnings(w);
         log::warn(std::string("kernel.") + name + ": OCCT warnings: " + w.str());
