@@ -97,6 +97,13 @@ unsigned long faultOf(F& f) {
         return code;
     }
 }
+#elif defined(__EMSCRIPTEN__)
+// A hardware fault is a WebAssembly trap: it raises no signal and cannot be resumed from C++.
+template <class F>
+unsigned long faultOf(F& f) {
+    f();
+    return 0;
+}
 #else
 constexpr int kFaultSignals[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL};
 constexpr size_t kAltStack = 64 * 1024;

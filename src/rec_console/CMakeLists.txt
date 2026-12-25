@@ -22,3 +22,6 @@ construe_add_module(rec_console SHARED
 add_executable(construe_rec_cli main.cpp)
 construe_long_paths(construe_rec_cli)
 target_link_libraries(construe_rec_cli PRIVATE construe::rec_console)
+if(EMSCRIPTEN)
+  construe_wasm_node_program(construe_rec_cli)
+endif()

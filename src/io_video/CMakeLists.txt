@@ -2,16 +2,24 @@
 # Copyright (C) 2026 Arsenii Kurin — https://github.com/vlesu/construe
 # Part of construe. Use, copying and modification only under the GNU AGPL v3; see LICENSE.
 
+if(EMSCRIPTEN)
+  set(_mp4_source mp4_unsupported.cpp)
+else()
+  set(_mp4_source mp4.cpp)
+endif()
 construe_add_module(io_video SHARED
   SOURCES
     video.cpp
     gif.cpp
-    mp4.cpp
+    ${_mp4_source}
   DEPS
     construe::base_error
   PRIVATE_DEPS
     construe::base_util
 )
+if(EMSCRIPTEN)
+  return()
+endif()
 if(WIN32)
   find_path(OPENH264_INCLUDE_DIR wels/codec_api.h REQUIRED)
   find_library(OPENH264_LIBRARY NAMES openh264 REQUIRED)

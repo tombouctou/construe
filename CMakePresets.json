@@ -69,6 +69,23 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
     },
     {
+      "name": "wasm-emscripten",
+      "displayName": "WebAssembly, Emscripten 4.0.7, pthreads, kernel and console programs (tools/wasm/README.md)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/wasm",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/toolchains/emscripten.cmake",
+        "VCPKG_TARGET_TRIPLET": "wasm32-construe-mt",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/tools/wasm/triplets",
+        "VCPKG_INSTALLED_DIR": "$env{CONSTRUE_WASM_DEPS}",
+        "VCPKG_MANIFEST_INSTALL": "OFF",
+        "CONSTRUE_BUILD_APP": "OFF",
+        "CONSTRUE_BUILD_TESTS": "OFF"
+      }
+    },
+    {
       "name": "windows-final",
       "displayName": "Windows, финальная сборка всей системы: все модули, программы, пакет (только Release)",
       "inherits": "windows-msvc",
@@ -85,6 +102,7 @@
     { "name": "linux-cloud-release", "configurePreset": "linux-cloud", "configuration": "Release" },
     { "name": "macos-debug", "configurePreset": "macos-clang", "configuration": "Debug" },
     { "name": "macos-release", "configurePreset": "macos-clang", "configuration": "Release" },
+    { "name": "wasm", "configurePreset": "wasm-emscripten" },
     { "name": "module", "configurePreset": "linux-cloud", "configuration": "Release" },
     { "name": "final", "configurePreset": "windows-final", "configuration": "Release" }
   ],
