@@ -1,0 +1,52 @@
+# shellcheck shell=bash disable=SC2154
+# SPDX-License-Identifier: AGPL-3.0-only
+# Part of the WebAssembly port of construe (fork). See LICENSE.
+#
+# Sourced by box.sh in the root of the tree: Emscripten and the libraries, built once in $base/deps, and the
+# environment of a build. Nothing is installed on the machine itself.
+EMSDK_VERSION=4.0.7
+VCPKG_COMMIT=84281172fbfc99aa9f24eb48f67009c6a777f228
+deps=$base/deps
+stamp="$EMSDK_VERSION $VCPKG_COMMIT $(cat tools/wasm/triplets/*.cmake | sha256sum | cut -c1-16)"
+
+export EMSDK_QUIET=1 VCPKG_ROOT=$deps/vcpkg CONSTRUE_WASM_DEPS=$deps/installed VCPKG_BINARY_SOURCES=clear VCPKG_MAX_CONCURRENCY=$JOBS
+
+deps_env() {
+  . "$deps/emsdk/emsdk_env.sh"
+  export EMSCRIPTEN_ROOT=$EMSDK/upstream/emscripten
+  local cm nj
+  cm=$(find "$VCPKG_ROOT/downloads/tools" -path '*bin/cmake' -type f 2>/dev/null | head -1)
+  nj=$(find "$VCPKG_ROOT/downloads/tools" -name ninja -type f 2>/dev/null | head -1)
+  export PATH=${cm:+$(dirname "$cm"):}${nj:+$(dirname "$nj"):}$deps/bin:$PATH
+}
+
+deps_build() (
+  set -e
+  for t in git python3 curl unzip tar xz make c++; do command -v $t >/dev/null || { echo "missing tool: $t"; exit 1; }; done
+  echo "== libraries: built once, about 15 minutes"
+  rm -rf "$deps"; mkdir -p "$deps/bin" "$deps/manifest"; cd "$deps"
+  # vcpkg only checks that zip exists; it is used for the binary cache, which is off
+  command -v zip >/dev/null || { printf '#!/bin/sh\necho "zip is not installed here" >&2\nexit 1\n' >bin/zip; chmod +x bin/zip; }
+  export PATH=$deps/bin:$PATH
+  if ! command -v pkg-config >/dev/null; then
+    curl -fsSL https://distfiles.ariadne.space/pkgconf/pkgconf-2.3.0.tar.xz | tar -xJ
+    (cd pkgconf-2.3.0 && ./configure --prefix="$deps/pkgconf" --disable-shared && make -j "$JOBS" && make install) >pkgconf.log 2>&1
+    ln -s ../pkgconf/bin/pkgconf bin/pkg-config
+  fi
+  git clone -q https://github.com/emscripten-core/emsdk
+  (cd emsdk && ./emsdk install $EMSDK_VERSION && ./emsdk activate $EMSDK_VERSION) >emsdk.log 2>&1
+  git clone -q https://github.com/microsoft/vcpkg
+  git -C vcpkg checkout -q $VCPKG_COMMIT
+  ./vcpkg/bootstrap-vcpkg.sh -disableMetrics >bootstrap.log 2>&1
+  deps_env
+  cat >manifest/vcpkg.json <<'J'
+{"name":"construe-wasm-deps","version-string":"0","builtin-baseline":"e456309491fd875487bf02b8a0dca76c1b1b00cc","dependencies":["clipper2","eigen3","nlohmann-json",{"name":"opencascade","default-features":false}],"overrides":[{"name":"opencascade","version":"8.0.1"}]}
+J
+  (cd manifest && ../vcpkg/vcpkg install --triplet wasm32-construe-mt --overlay-triplets="$root/tools/wasm/triplets" --x-install-root="$deps/installed") >vcpkg.log 2>&1 ||
+    { tail -30 vcpkg.log; exit 1; }
+  rm -rf vcpkg/buildtrees
+  echo "$stamp" >stamp
+)
+
+if [ "$(cat "$deps/stamp" 2>/dev/null)" != "$stamp" ]; then deps_build || { echo "the libraries are not ready"; return 1; }; fi
+deps_env

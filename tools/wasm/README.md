@@ -30,3 +30,7 @@ node build/wasm/bin/construe_wasm_check.js library $(find assets/library -name t
   vol(A-B) = vol A - vol(A*B) for pairs of bodies in many positions; STEP and BREP round trips; closed meshes.
 - `library`: every part is rebuilt from its features; each body must be valid, with a closed mesh of the same volume.
   Features with errors fail the check, features with warnings are listed.
+
+`tools/wasm/remote/verify.sh` does the build and the checks on another machine over ssh: it sends the working tree,
+keeps the libraries and the build folder there between runs, and ends with GREEN, RED or NOT RUN. The address of the
+machine is a local setting, see the header of the script.
