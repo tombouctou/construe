@@ -9,6 +9,10 @@
 set -uo pipefail
 base=${CONSTRUE_WASM_BASE:?} JOBS=${JOBS:-8} root=$PWD
 out=$base/out; mkdir -p "$out"
+step() { # tells the monitor which step runs now, see CONSTRUE_REMOTE_RUNS in verify.sh
+  [ -z "${CONSTRUE_REMOTE_STEPS:-}" ] || echo "step=$1 $(date +%s)" >>"$CONSTRUE_REMOTE_STEPS" || true
+}
+step prepare
 . tools/wasm/remote/deps.sh || exit 3
 
 node=${EMSDK_NODE:-node}
@@ -59,7 +63,7 @@ result=0
 for s in ${1//,/ }; do
   case $s in build | all | kernel | library | hang | run) ;; *) echo "unknown step $s"; exit 3 ;; esac
   t=$(date +%s) rc=0
-  echo "== $s"
+  echo "== $s"; step "$s"
   "step_$s" || rc=1 result=1
   echo "== $s: $([ $rc = 0 ] && echo passed || echo FAILED), $(($(date +%s) - t)) s"
   case $s-$rc in build-1 | all-1) break ;; esac

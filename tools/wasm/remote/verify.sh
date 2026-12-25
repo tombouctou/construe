@@ -20,7 +20,11 @@
 #   CONSTRUE_REMOTE_JOBS     cores of a run (default 8)
 #   CONSTRUE_REMOTE_MEMORY   memory limit of a run (default 12G)
 #   CONSTRUE_REMOTE_TIMEOUT  seconds (default 3600)
+#   CONSTRUE_REMOTE_RUNS     folder there where runs are announced for a monitor: <id>.start, <id>.step, <id>.end
+#                            (default: none)
 set -uo pipefail
+
+{ # bash reads this block whole, so the file may be edited during a run
 
 not_run() { printf 'NOT RUN: %s\n' "$*"; exit 2; }
 q() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
@@ -77,10 +81,30 @@ git update-ref "$ref" "$commit"
 url=$(git remote get-url origin)
 case "$url" in git@github.com:*) url=https://github.com/${url#git@github.com:} ;; esac
 
+# Who asked for the run and what it is, for the monitor.
+runs=${CONSTRUE_REMOTE_RUNS:-} id="construe-$(date +%s)-$$"
+agent=person; [ "${CLAUDECODE:-}" = 1 ] && agent=claude-code
+kind=verify; [ "$steps" = run ] && kind=run
+info="project=construe
+script=$kind
+label=$(printf '%s %s' "$branch" "$steps" | LC_ALL=C tr -c 'A-Za-z0-9 ._/:#()+,-' '_' | cut -c1-120)
+plan=prepare,$steps
+agent=$agent"
+[ -z "${CLAUDE_CODE_SESSION_ID:-}" ] || info="$info
+session=$(printf '%s' "$CLAUDE_CODE_SESSION_ID" | LC_ALL=C tr -cd 'A-Za-z0-9-' | cut -c1-8)"
+
 echo "remote: $what, steps $steps"
 "${ssh_cmd[@]}" "$host" "set -e
 mkdir -p $(q "$base"); cd $(q "$base"); base=\$PWD; cd; mkdir -p $(q "$tree"); cd $(q "$tree")
+runs=$(q "$runs"); [ -n \"\$runs\" ] && [ -d \"\$runs\" ] && [ -w \"\$runs\" ] || runs=
+t0=\$(date +%s) verdict=not-run code=2
+announce() { [ -z \"\$runs\" ] || { printf '%s\n' $(q "$info") \"pid=\$\$\" \"start=\$t0\" \"\$@\" >\"\$runs/.$id.tmp\" && mv -f \"\$runs/.$id.tmp\" \"\$runs/$id.start\"; } || true; }
+finish() { [ -z \"\$runs\" ] || [ -e \"\$runs/$id.end\" ] || { printf 'verdict=%s\ncode=%s\nend=%s\n' \$verdict \$code \"\$(date +%s)\" >\"\$runs/.$id.end.tmp\" && mv -f \"\$runs/.$id.end.tmp\" \"\$runs/$id.end\"; } || true; }
+trap finish EXIT
+announce state=queued
 exec 9>\"\$base/lock\"; flock -n 9 || { echo 'waiting for another run'; flock 9; }
+announce slot=1 \"slot_start=\$(date +%s)\"
+[ -z \"\$runs\" ] || export CONSTRUE_REMOTE_STEPS=\"\$runs/$id.step\"
 cat >\"\$base/bundle\"
 [ -f .git/construe-remote ] || { git init -q; git remote add origin $(q "$url"); touch .git/construe-remote; }
 git fetch -q origin
@@ -90,7 +114,9 @@ git checkout -q -f --detach $commit; git clean -fdq -e build
 export CONSTRUE_WASM_BASE=\$base JOBS=$jobs CONSTRUE_REMOTE_RUN=$(q "$run")
 cage=; if systemd-run --user --scope --quiet -p MemoryMax=$mem true >/dev/null 2>&1; then
   cage='systemd-run --user --scope --quiet -p MemoryMax=$mem -p CPUQuota=$((jobs * 100))% -p CPUWeight=20 -p IOWeight=20'; fi
-exec timeout --signal=TERM --kill-after=30 $secs \$cage nice -n 19 bash tools/wasm/remote/box.sh $(q "$steps") 9>&9" <"$tmp/bundle"
+code=0; timeout --signal=TERM --kill-after=30 $secs \$cage nice -n 19 bash tools/wasm/remote/box.sh $(q "$steps") || code=\$?
+case \$code in 0) verdict=green ;; 1 | 124 | 137) verdict=red ;; esac
+exit \$code" <"$tmp/bundle"
 rc=$?
 case $rc in
   0) echo "GREEN: $what, steps $steps" ;;
@@ -98,3 +124,5 @@ case $rc in
   124 | 137) echo "RED: stopped after $secs s (or out of $mem)"; exit 1 ;;
   *) not_run "exit code $rc from $host" ;;
 esac
+exit 0
+}
