@@ -50,3 +50,4 @@ J
 
 if [ "$(cat "$deps/stamp" 2>/dev/null)" != "$stamp" ]; then deps_build || { echo "the libraries are not ready"; return 1; }; fi
 deps_env
+python3 -I tools/wasm/patch_emscripten.py "$EMSCRIPTEN_ROOT" || return 1

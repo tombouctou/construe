@@ -3,6 +3,8 @@
 Work in progress in this fork: the geometry kernel and the console programs, without the Qt interface.
 
 - Emscripten 4.0.7 (the version Qt 6.11.3 for WebAssembly is built with), pthreads, JavaScript exceptions.
+  Run `python3 tools/wasm/patch_emscripten.py <emsdk>/upstream/emscripten` once: this version has a race that rarely
+  hangs or crashes a threaded program; the script applies the fixes made in later versions.
 - Libraries: vcpkg with the triplet `wasm32-construe-mt` (`tools/wasm/triplets`), versions of `vcpkg.json`;
   OpenH264 is not used, recording to MP4 is not available.
 - All modules are linked statically.

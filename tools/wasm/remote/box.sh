@@ -16,6 +16,11 @@ check=build/wasm/bin/construe_wasm_check.js
 export node check
 
 build() {
+  # cmake does not see a change in the system libraries of Emscripten
+  local tools; tools=$(sha256sum tools/wasm/patch_emscripten.py)
+  if [ "$(cat build/wasm/.emscripten 2>/dev/null)" != "$tools" ]; then
+    rm -f build/wasm/bin/*.js; mkdir -p build/wasm; echo "$tools" >build/wasm/.emscripten
+  fi
   cmake --preset wasm-emscripten -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" "$@" >"$out/configure.log" 2>&1 || { tail -20 "$out/configure.log"; return 1; }
 }
 make() { # <target>
