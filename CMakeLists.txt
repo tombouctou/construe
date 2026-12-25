@@ -69,6 +69,9 @@ endif()
 
 include(cmake/ModuleStore.cmake)
 add_subdirectory(src)
+if(EMSCRIPTEN)
+  add_subdirectory(tools/wasm/check)
+endif()
 
 if(CONSTRUE_BUILD_TESTS AND CONSTRUE_HAVE_TESTS)
   enable_testing()

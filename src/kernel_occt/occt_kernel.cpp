@@ -53,6 +53,7 @@
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Defeaturing.hxx>
 #include <Message_ProgressIndicator.hxx>
+#include <Message_Report.hxx>
 #include <BRepAlgoAPI_Section.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
 #include <BRepBndLib.hxx>
@@ -79,6 +80,7 @@
 #include <BRepGProp_Sinert.hxx>
 #include <BRepGProp_Vinert.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
+#include <BOPAlgo_Alerts.hxx>
 #include <BOPAlgo_ArgumentAnalyzer.hxx>
 #include <BOPAlgo_CheckResult.hxx>
 #include <BOPAlgo_Options.hxx>
@@ -1437,6 +1439,34 @@ public:
         return out;
     }
 
+    // OCCT checks the direction of a split edge by its tangent. A degenerated edge (pole of a sphere, apex of a
+    // cone) has none, so the alert is raised for each of them. The faces of the result do not depend on it:
+    // BOPAlgo_Builder::FillImagesFaces and BuildDraftFace give degenerated edges the orientation of the original.
+    static bool isDegeneratedEdgeAlert(const Handle(Message_Alert)& alert) {
+        const auto orient = Handle(BOPAlgo_AlertUnableToOrientTheShape)::DownCast(alert);
+        if (orient.IsNull() || orient->GetShape().IsNull()) return false;
+        for (TopoDS_Iterator it(orient->GetShape()); it.More(); it.Next())
+            if (it.Value().ShapeType() == TopAbs_EDGE && BRep_Tool::Degenerated(TopoDS::Edge(it.Value()))) return true;
+        return false;
+    }
+
+    static void reportBooleanWarnings(BRepAlgoAPI_BooleanOperation& op, const char* name) {
+        if (!op.HasWarnings()) return;
+        std::vector<Handle(Message_Alert)> real;
+        int degenerated = 0;
+        for (const Handle(Message_Alert)& a : op.GetReport()->GetAlerts(Message_Warning))
+            if (isDegeneratedEdgeAlert(a)) ++degenerated;
+            else real.push_back(a);
+        if (degenerated)
+            log::write(log::Level::Debug, std::string("kernel.") + name + ": degenerated edges without direction: " + std::to_string(degenerated));
+        if (real.empty()) return;
+        op.ClearWarnings();
+        for (const auto& a : real) op.AddWarning(a);
+        std::ostringstream w;
+        op.DumpWarnings(w);
+        log::warn(std::string("kernel.") + name + ": OCCT warnings: " + w.str());
+    }
+
     Result<OpResult> booleanAttempts(BoolKind kind, const Shape& target, const Shape& tool, const Cancel* cancel) const {
         const char* name = kind == BoolKind::Union ? "union" : kind == BoolKind::Subtract ? "subtract" : "intersect";
         if (target.null() || tool.null() || D(target).solids.empty() || D(tool).solids.empty())
@@ -1459,11 +1489,7 @@ public:
                 if (attempts[attempt].swap) std::swap(args, tools);
                 const auto op = occt::makeBoolean(kind, args, tools, attempts[attempt].fuzzy);
                 if (!occt::buildCancellable(*op, cancel)) return Error("KERNEL_CANCELLED");
-                if (op->HasWarnings()) {
-                    std::ostringstream w;
-                    op->DumpWarnings(w);
-                    log::warn(std::string("kernel.") + name + ": OCCT warnings: " + w.str());
-                }
+                reportBooleanWarnings(*op, name);
                 if (op->HasErrors() || !op->IsDone()) continue;
                 const TopoDS_Shape res = op->Shape();
                 if (TopExp_Explorer(res, TopAbs_FACE, TopAbs_SOLID).More()) {

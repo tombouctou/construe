@@ -14,3 +14,19 @@ cmake --preset wasm-emscripten
 cmake --build --preset wasm --target construe_rec_cli
 node build/wasm/bin/construe_rec_cli.js part.step --out part.construe
 ```
+
+## Checking the build
+
+`construe_wasm_check` needs no reference build: it compares the kernel with values known from formulas and with
+properties that every correct result has.
+
+```
+cmake --build --preset wasm --target construe_wasm_check
+node build/wasm/bin/construe_wasm_check.js kernel
+node build/wasm/bin/construe_wasm_check.js library $(find assets/library -name template.construe)
+```
+
+- `kernel`: volumes of primitives, fillets and booleans against formulas; vol(A+B) + vol(A*B) = vol A + vol B and
+  vol(A-B) = vol A - vol(A*B) for pairs of bodies in many positions; STEP and BREP round trips; closed meshes.
+- `library`: every part is rebuilt from its features; each body must be valid, with a closed mesh of the same volume.
+  Features with errors fail the check, features with warnings are listed.
