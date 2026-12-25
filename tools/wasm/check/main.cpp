@@ -211,12 +211,12 @@ private:
         kernel::Segment3 arc, line;
         arc.id = "a1";
         arc.kind = kernel::Segment3::Kind::Arc;
-        arc.p1 = {0, -r, 0};
-        arc.p2 = {0, r, 0};
+        arc.start = {0, -r, 0};
+        arc.end = {0, r, 0};
         arc.radius = r;
         line.id = "l1";
-        line.p1 = arc.p2;
-        line.p2 = arc.p1;
+        line.p1 = arc.end;
+        line.p2 = arc.start;
         p.outer.segments = {arc, line};
         return take("sphere", revolve(p));
     }
