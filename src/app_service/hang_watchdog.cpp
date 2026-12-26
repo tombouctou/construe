@@ -28,7 +28,12 @@
 #include <windows.h>
 #include <dbghelp.h>
 #else
+#ifdef __EMSCRIPTEN__
+static int backtrace(void**, int) { return 0; }
+static void backtrace_symbols_fd(void* const*, int, int) {}
+#else
 #include <execinfo.h>
+#endif
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>

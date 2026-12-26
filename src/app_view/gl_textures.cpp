@@ -20,7 +20,7 @@ bool GlTextures::initialize() {
     const QOpenGLContext* ctx = QOpenGLContext::currentContext();
     if (!ctx) return false;
     const auto fmt = ctx->format();
-    const bool gl3 = !ctx->isOpenGLES() && (fmt.majorVersion() > 3 || (fmt.majorVersion() == 3 && fmt.minorVersion() >= 0));
+    const bool gl3 = (fmt.majorVersion() > 3 || (fmt.majorVersion() == 3 && fmt.minorVersion() >= 0));
     if (!gl3) return false;
     while (glGetError() != GL_NO_ERROR) {}
     glGenTextures(1, &looksTex_);

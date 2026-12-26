@@ -297,28 +297,36 @@ out vec4 frag;
 void main() { frag = color; }
 )";
 const char* HATCH_FS = R"(uniform vec4 color;
-uniform float step;
+uniform float period;
 uniform float width;
 out vec4 frag;
 void main() {
-    if (mod(gl_FragCoord.x + gl_FragCoord.y, step) >= width) discard;
+    if (mod(gl_FragCoord.x + gl_FragCoord.y, period) >= width) discard;
     frag = color;
 }
 )";
 const char* DASH_VS = R"(in vec3 pos;
 uniform mat4 mvp;
 uniform vec2 viewport;
+#ifndef GL_ES
 noperspective out vec2 px;
+#endif
 flat out vec2 startPx;
 void main() {
     vec4 p = mvp * vec4(pos, 1.0);
     gl_Position = p;
     vec2 s = (p.xy / p.w * 0.5 + 0.5) * viewport;
+#ifndef GL_ES
     px = s;
+#endif
     startPx = s;
 }
 )";
-const char* DASH_FS = R"(noperspective in vec2 px;
+const char* DASH_FS = R"(#ifdef GL_ES
+#define px gl_FragCoord.xy
+#else
+noperspective in vec2 px;
+#endif
 flat in vec2 startPx;
 uniform vec4 color;
 uniform vec2 dash;
@@ -352,7 +360,7 @@ void main() {
 )";
 const char* BG_VS = R"(out float t;
 void main() {
-    vec2 p = vec2((gl_VertexID & 1) * 4.0 - 1.0, (gl_VertexID & 2) * 2.0 - 1.0);
+    vec2 p = vec2(float(gl_VertexID & 1) * 4.0 - 1.0, float(gl_VertexID & 2) * 2.0 - 1.0);
     t = p.y * 0.5 + 0.5;
     gl_Position = vec4(p, 0.999, 1.0);
 }
@@ -362,6 +370,15 @@ uniform vec4 top;
 uniform vec4 bottom;
 out vec4 frag;
 void main() { frag = mix(bottom, top, clamp(t, 0.0, 1.0)); }
+)";
+
+// OpenGL ES does not read depth back: the depth goes to a colour buffer, 24 bits in RGB.
+const char* DEPTH_FS = R"(uniform sampler2D depthTex;
+out vec4 frag;
+void main() {
+    uint v = uint(texelFetch(depthTex, ivec2(gl_FragCoord.xy), 0).r * 16777215.0 + 0.5);
+    frag = vec4(float(v & 255u), float((v >> 8) & 255u), float((v >> 16) & 255u), 255.0) / 255.0;
+}
 )";
 
 QVector4D rgba(const QColor& c, float a = 1.0f) { return QVector4D(float(c.redF()), float(c.greenF()), float(c.blueF()), a); }
@@ -402,7 +419,10 @@ QVector4D idColor(uint32_t id) {
 void GlRenderer::initialize(bool core33) {
     ready_ = false;
     initializeOpenGLFunctions();
-    const QByteArray header = core33 ? "#version 330 core\n" : "#version 130\n";
+    const QOpenGLContext* ctx = QOpenGLContext::currentContext();
+    es_ = ctx && ctx->isOpenGLES();
+    const QByteArray header = es_ ? "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DArray;\n"
+                              : core33 ? "#version 330 core\n" : "#version 130\n";
     auto bindInstance = [](QOpenGLShaderProgram& prog) {
         const char* names[] = {"im0", "im1", "im2", "im3", "icolor", "ibase"};
         for (int i = 0; i < 6; ++i) prog.bindAttributeLocation(names[i], INST_LOC + i);
@@ -425,6 +445,7 @@ void GlRenderer::initialize(bool core33) {
     baseOk = build(dashProg_, DASH_VS, DASH_FS, false) && baseOk;
     baseOk = build(idProg_, ID_VS, ID_FS, false, true) && baseOk;
     baseOk = build(hatchProg_, FLAT_VS, HATCH_FS, false) && baseOk;
+    if (es_) baseOk = build(depthProg_, BG_VS, DEPTH_FS, false) && baseOk;
     if (!baseOk) {
         log::warn("OpenGL: base shaders not linked — the 3D view is not drawn");
         return;
@@ -445,9 +466,8 @@ void GlRenderer::initialize(bool core33) {
     wideOk_ = buildWide(wideProg_, WIDE_VS, FLAT_FS);
     wideOk_ = buildWide(wideIdProg_, WIDE_ID_VS, ID_FS) && wideOk_;
     instOk_ = false;
-    const QOpenGLContext* ctx = QOpenGLContext::currentContext();
     const bool instExt = ctx && ctx->hasExtension("GL_ARB_instanced_arrays") && ctx->hasExtension("GL_ARB_draw_instanced");
-    if (core33 || instExt) {
+    if (core33 || es_ || instExt) {
         instOk_ = build(meshInstProg_, MESH_VS, MESH_FS, true, false, true);
         instOk_ = build(idInstProg_, ID_VS, ID_FS, false, true, true) && instOk_;
         instOk_ = build(flatInstProg_, FLAT_VS, FLAT_FS, false, false, true) && instOk_;
@@ -466,7 +486,7 @@ void GlRenderer::initialize(bool core33) {
     while (glGetError() != GL_NO_ERROR) {}
     log::info(QString("OpenGL: glLineWidth(3) → %1%2").arg(double(lw)).arg(lwError ? " (error)" : "").toStdString());
     (wideOk_ ? log::info : log::warn)(QString("OpenGL: shaders GLSL %1, wide edges — %2, instancing — %3")
-                  .arg(core33 ? "3.30 core" : "1.30", wideOk_ ? "vertex shader quads" : "unavailable (1 px lines)",
+                  .arg(es_ ? "3.00 ES" : core33 ? "3.30 core" : "1.30", wideOk_ ? "vertex shader quads" : "unavailable (1 px lines)",
                        instOk_ ? "on" : "off")
                   .toStdString());
     bgVao_.create();
@@ -481,7 +501,12 @@ void GlRenderer::initialize(bool core33) {
 void GlRenderer::release() {
     gpu_.clear();
     idFbo_.reset();
+    packFbo_.reset();
     if (ready_) {
+        if (depthFbo_) glDeleteFramebuffers(1, &depthFbo_);
+        if (depthTex_) glDeleteTextures(1, &depthTex_);
+        depthFbo_ = depthTex_ = 0;
+        depthProg_.removeAllShaders();
         textures_.release();
         texProg_.removeAllShaders();
         texInstProg_.removeAllShaders();
@@ -1207,6 +1232,44 @@ void GlRenderer::drawHiddenEdges(const RenderScene& s, const QSize& sz) {
     glDepthFunc(GL_LESS);
 }
 
+void GlRenderer::readDepthEs(const QSize& sz, std::vector<float>& depth) {
+    if (!packFbo_ || packFbo_->size() != sz) {
+        packFbo_ = std::make_unique<QOpenGLFramebufferObject>(sz);
+        if (!depthTex_) glGenTextures(1, &depthTex_);
+        if (!depthFbo_) glGenFramebuffers(1, &depthFbo_);
+        glBindTexture(GL_TEXTURE_2D, depthTex_);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, sz.width(), sz.height(), 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindFramebuffer(GL_FRAMEBUFFER, depthFbo_);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, depthTex_, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, idFbo_->handle());
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthFbo_);
+    glBlitFramebuffer(0, 0, sz.width(), sz.height(), 0, 0, sz.width(), sz.height(), GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    packFbo_->bind();
+    glDisable(GL_DEPTH_TEST);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, depthTex_);
+    depthProg_.bind();
+    depthProg_.setUniformValue("depthTex", 0);
+    bgVao_.bind();
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    bgVao_.release();
+    depthProg_.release();
+    glBindTexture(GL_TEXTURE_2D, 0);
+    std::vector<unsigned char> px(depth.size() * 4);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glReadPixels(0, 0, sz.width(), sz.height(), GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    for (size_t i = 0; i < depth.size(); ++i)
+        depth[i] = float((px[4 * i] | px[4 * i + 1] << 8 | px[4 * i + 2] << 16) / 16777215.0);
+    glEnable(GL_DEPTH_TEST);
+    idFbo_->bind();
+}
+
 IdFrame GlRenderer::renderIdPass(const RenderScene& s, const QSize& sz) {
     if (!idFbo_ || idFbo_->size() != sz) {
         QOpenGLFramebufferObjectFormat f;
@@ -1225,7 +1288,8 @@ IdFrame GlRenderer::renderIdPass(const RenderScene& s, const QSize& sz) {
     drawRegions(s, true);
     IdFrame out;
     out.depth.assign(size_t(sz.width()) * sz.height(), 1.0f);
-    glReadPixels(0, 0, sz.width(), sz.height(), GL_DEPTH_COMPONENT, GL_FLOAT, out.depth.data());
+    if (es_) readDepthEs(sz, out.depth);
+    else glReadPixels(0, 0, sz.width(), sz.height(), GL_DEPTH_COMPONENT, GL_FLOAT, out.depth.data());
     out.image = idFbo_->toImage().convertToFormat(QImage::Format_RGBA8888);
     idFbo_->release();
     out.table = pickTable_;
@@ -1240,7 +1304,7 @@ void GlRenderer::drawHatches(const RenderScene& s) {
     if (!any) return;
     hatchProg_.bind();
     hatchProg_.setUniformValue("color", rgba(COLOR_EDGE.color));
-    hatchProg_.setUniformValue("step", float(SECTION_HATCH_STEP_PX * s.pixelRatio));
+    hatchProg_.setUniformValue("period", float(SECTION_HATCH_STEP_PX * s.pixelRatio));
     hatchProg_.setUniformValue("width", float(std::max(1.0, SECTION_HATCH_WIDTH_PX * s.pixelRatio)));
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(1.0f, 1.0f);

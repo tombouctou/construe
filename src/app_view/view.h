@@ -6,9 +6,9 @@
 
 #include "app_view/app_view_export.h"
 #include "app_view/camera.h"
+#include "app_view/gl_widget.h"
 #include "app_view/view_types.h"
 
-#include <QOpenGLWidget>
 #include <QPoint>
 #include <QString>
 #include <QVector3D>
@@ -39,7 +39,7 @@ public:
     virtual void leave() {}
 };
 
-class CONSTRUE_APP_VIEW_API View : public QOpenGLWidget {
+class CONSTRUE_APP_VIEW_API View : public GlWidget {
     Q_OBJECT
 public:
     ~View() override;

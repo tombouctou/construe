@@ -117,7 +117,11 @@ private:
     void drawArraysInstanced(GLenum mode, int first, int count, int instances);
     void setWideUniforms(QOpenGLShaderProgram& prog, const QMatrix4x4& mvp);
 
-    QOpenGLShaderProgram meshProg_, flatProg_, bgProg_, dashProg_, idProg_, hatchProg_;
+    QOpenGLShaderProgram meshProg_, flatProg_, bgProg_, dashProg_, idProg_, hatchProg_, depthProg_;
+    void readDepthEs(const QSize& sz, std::vector<float>& depth);
+    bool es_ = false;
+    GLuint depthTex_ = 0, depthFbo_ = 0;
+    std::unique_ptr<QOpenGLFramebufferObject> packFbo_;
     QOpenGLShaderProgram wideProg_, wideIdProg_;
     bool wideOk_ = false;
     QOpenGLShaderProgram meshInstProg_, idInstProg_, flatInstProg_, wideIdInstProg_;

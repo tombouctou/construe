@@ -420,7 +420,11 @@ LaunchResult runUpdateAction(UpdateAction action, const QString& arg) {
         case UpdateAction::OpenDiskImage: return handedOver(openExternally(QUrl::fromLocalFile(arg)));
         case UpdateAction::RestartAppImage: {
             const SystemTempScope systemTemp;
+            #if QT_CONFIG(process)
             return ok(QProcess::startDetached(arg, {}));
+#else
+            return LaunchResult::Unsupported;
+#endif
         }
         case UpdateAction::OpenPage: return ok(openExternally(QUrl(arg)));
     }

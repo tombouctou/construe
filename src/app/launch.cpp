@@ -57,7 +57,13 @@ int run(int argc, char** argv) {
         else if (std::string(argv[i]) == "--agent-grant" && i + 1 < argc) agentGrant << QString::fromLocal8Bit(argv[++i]);
         else if (std::string(argv[i]) == "--report-trust" && i + 1 < argc) reportTrust = QString::fromLocal8Bit(argv[++i]);
     configureBeforeApplication(testMode);
+#ifdef __EMSCRIPTEN__
+    // The browser runs the events after main() has returned: these live as long as the page.
+    static int appArgc = argc;
+    QApplication& app = *new QApplication(appArgc, argv);
+#else
     QApplication app(argc, argv);
+#endif
     app.setApplicationName("construe");
     app.setWindowIcon(appIcon());
     if (!testMode) {
@@ -74,7 +80,11 @@ int run(int argc, char** argv) {
         });
     }
     if (testMode) installTestWindowCloak();
+#ifdef __EMSCRIPTEN__
+    MainWindow& w = *new MainWindow(testMode);
+#else
     MainWindow w(testMode);
+#endif
     if (!reportTrust.isEmpty() && !app_service::setReportTrustToken(app_widgets::AppSettings::shared(testMode),
                                                                   reportTrust.toStdString())) {
         std::fprintf(stderr, "--report-trust: not a trust token of the report server\n");
@@ -82,9 +92,11 @@ int run(int argc, char** argv) {
     }
     endStartupGuard();
     std::unique_ptr<app_service::HangWatchdog> watchdog;
+#ifndef __EMSCRIPTEN__
     if (!testMode)
         watchdog = app_service::startHangWatchdog(storageLayout().dataDir.toStdString(), app_service::hangLimitMs(),
                                                   [&w] { w.checkCrashReport(); });
+#endif
     if (!testMode)
         logSessionStart(storageLayout().dataDir, reportVersion(), reportOs());
     if (testMode) {
@@ -99,7 +111,11 @@ int run(int argc, char** argv) {
     if (apiServer) w.startApiServer(apiDataDir.isEmpty() ? storageLayout().dataDir : apiDataDir);
     w.openFromCommandLine(QCoreApplication::arguments());
     if (!testMode) QTimer::singleShot(0, &w, [&w] { w.startInitialSetup(QLocale::system().territory()); });
+#ifdef __EMSCRIPTEN__
+    return 0;
+#else
     return app.exec();
+#endif
 }
 
 }
@@ -116,7 +132,9 @@ int launch(int argc, char** argv) {
         return app_agent::RecoveryCopy{copy.toStdString(), original ? original->toStdString() : std::string()};
     });
     const int code = run(argc, argv);
+#ifndef __EMSCRIPTEN__
     endProcessTemp();
+#endif
     return code;
 }
 

@@ -48,6 +48,21 @@ J
   echo "$stamp" >stamp
 )
 
+QT_VERSION=6.11.3
+export CONSTRUE_QT_DIR=$deps/qt/$QT_VERSION/wasm_multithread CONSTRUE_QT_HOST_DIR=$deps/qt/$QT_VERSION/gcc_64
+
+deps_qt() ( # Qt for WebAssembly and its tools for this machine
+  [ -e "$CONSTRUE_QT_DIR.ready" ] && return
+  set -e
+  mkdir -p "$deps/bin" "$deps/qt"
+  [ -x "$deps/bin/uv" ] || curl -fsSL https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$deps/bin" --strip-components=1
+  export UV_CACHE_DIR=$deps/uv-cache UV_PYTHON_INSTALL_DIR=$deps/uv-python
+  aqt() { "$deps/bin/uv" tool run --python 3.12 --from aqtinstall==3.3.0 aqt "$@" -O "$deps/qt" >>"$deps/qt.log" 2>&1; }
+  aqt install-qt linux desktop $QT_VERSION linux_gcc_64 --archives qtbase icu
+  aqt install-qt all_os wasm $QT_VERSION wasm_multithread
+  touch "$CONSTRUE_QT_DIR.ready"
+)
+
 if [ "$(cat "$deps/stamp" 2>/dev/null)" != "$stamp" ]; then deps_build || { echo "the libraries are not ready"; return 1; }; fi
 deps_env
 python3 -I tools/wasm/patch_emscripten.py "$EMSCRIPTEN_ROOT" || return 1

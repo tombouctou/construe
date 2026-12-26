@@ -4,6 +4,7 @@
 
 #include "app_view/viewport.h"
 
+#include <QOpenGLPaintDevice>
 #include <QFontMetrics>
 #include <QHelpEvent>
 #include <QToolTip>
@@ -59,7 +60,7 @@ QVector3D q(const Vec3& v) { return QVector3D(float(v.x()), float(v.y()), float(
 
 ViewportTool::~ViewportTool() = default;
 
-View::View(QWidget* parent) : QOpenGLWidget(parent) {}
+View::View(QWidget* parent) : GlWidget(parent) {}
 View::~View() = default;
 
 View* createView(QWidget* parent) { return new Viewport(parent); }
@@ -512,6 +513,10 @@ void View::setGlFailureForTest(bool fail) { glFailureForTest = fail; }
 
 void Viewport::initializeGL() {
     if (glInitialized_) {
+#ifdef __EMSCRIPTEN__
+        // The page has replaced the context, the objects of the old one are gone with it: Qt cannot delete them.
+        (void)renderer_.release();
+#endif
         renderer_ = std::make_unique<GlRenderer>();
         bodiesDirty_ = true;
         idImage_ = QImage();
@@ -637,7 +642,13 @@ void Viewport::paintGL() {
     const RenderScene scene = renderScene();
     renderer_->renderColor(scene, sz, defaultFramebufferObject());
 
+#ifdef __EMSCRIPTEN__
+    QOpenGLPaintDevice overlay(sz);
+    overlay.setDevicePixelRatio(devicePixelRatioF());
+    QPainter p(&overlay);
+#else
     QPainter p(this);
+#endif
     p.setRenderHint(QPainter::Antialiasing, true);
     if (planesVisible_) {
         p.setPen(COLOR_PLANE_BORDER.color);
@@ -1467,7 +1478,7 @@ void Viewport::mousePressEvent(QMouseEvent* e) {
     }
     if (e->button() == Qt::LeftButton || e->button() == Qt::RightButton) emit clicked(e->position().toPoint(), e->button());
     if (tool_ && tool_->mousePress(e)) return;
-    QOpenGLWidget::mousePressEvent(e);
+    GlWidget::mousePressEvent(e);
 }
 
 namespace {
@@ -1505,7 +1516,7 @@ void Viewport::mouseMoveEvent(QMouseEvent* e) {
         return;
     }
     if (tool_ && tool_->mouseMove(e)) return;
-    QOpenGLWidget::mouseMoveEvent(e);
+    GlWidget::mouseMoveEvent(e);
 }
 
 void Viewport::mouseReleaseEvent(QMouseEvent* e) {
@@ -1528,7 +1539,7 @@ void Viewport::mouseReleaseEvent(QMouseEvent* e) {
         return;
     }
     if (tool_ && tool_->mouseRelease(e)) return;
-    QOpenGLWidget::mouseReleaseEvent(e);
+    GlWidget::mouseReleaseEvent(e);
 }
 
 void Viewport::mouseDoubleClickEvent(QMouseEvent* e) {
@@ -1537,7 +1548,7 @@ void Viewport::mouseDoubleClickEvent(QMouseEvent* e) {
         dropRelease_ = tool_ != before;
         return;
     }
-    QOpenGLWidget::mouseDoubleClickEvent(e);
+    GlWidget::mouseDoubleClickEvent(e);
 }
 
 namespace {
@@ -1628,7 +1639,7 @@ void Viewport::keyPressEvent(QKeyEvent* e) {
         default: handled = false;
     }
     if (!handled) {
-        QOpenGLWidget::keyPressEvent(e);
+        GlWidget::keyPressEvent(e);
         return;
     }
     dirty_ = true;
@@ -1638,7 +1649,7 @@ void Viewport::keyPressEvent(QKeyEvent* e) {
 
 void Viewport::enterEvent(QEnterEvent* e) {
     if (!inputFieldFocused()) setFocus(Qt::MouseFocusReason);
-    QOpenGLWidget::enterEvent(e);
+    GlWidget::enterEvent(e);
 }
 
 bool Viewport::event(QEvent* e) {
@@ -1652,7 +1663,7 @@ bool Viewport::event(QEvent* e) {
             stopAnimation();
             camera_.rotateScreen(0, 0, -g->value(), rotationPivot(at));
         } else {
-            return QOpenGLWidget::event(e);
+            return GlWidget::event(e);
         }
         dirty_ = true;
         update();
@@ -1667,13 +1678,13 @@ bool Viewport::event(QEvent* e) {
         else QToolTip::showText(he->globalPos(), t, this);
         return true;
     }
-    return QOpenGLWidget::event(e);
+    return GlWidget::event(e);
 }
 
 void Viewport::leaveEvent(QEvent* e) {
     if (tool_) tool_->leave();
     setHover({});
-    QOpenGLWidget::leaveEvent(e);
+    GlWidget::leaveEvent(e);
 }
 
 }

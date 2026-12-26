@@ -86,6 +86,17 @@
       }
     },
     {
+      "name": "wasm-app",
+      "displayName": "WebAssembly with the Qt interface: a page for the browser",
+      "inherits": "wasm-emscripten",
+      "cacheVariables": {
+        "CONSTRUE_BUILD_APP": "ON",
+        "QT_HOST_PATH": "$env{CONSTRUE_QT_HOST_DIR}",
+        "CMAKE_PREFIX_PATH": "$env{CONSTRUE_QT_DIR}",
+        "CMAKE_FIND_ROOT_PATH": "$env{CONSTRUE_QT_DIR}"
+      }
+    },
+    {
       "name": "windows-final",
       "displayName": "Windows, финальная сборка всей системы: все модули, программы, пакет (только Release)",
       "inherits": "windows-msvc",

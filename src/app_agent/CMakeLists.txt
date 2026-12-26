@@ -36,9 +36,9 @@ construe_add_module(app_agent SHARED
     headless.h
     human_log.cpp
     human_log.h
-    mcp_bridge.cpp
+    $<IF:$<BOOL:${EMSCRIPTEN}>,mcp_none.cpp,mcp_bridge.cpp>
     mcp_bridge.h
-    mcp_replay.cpp
+    $<$<NOT:$<BOOL:${EMSCRIPTEN}>>:mcp_replay.cpp>
     mcp_replay.h
     modes.h
     permissions.h

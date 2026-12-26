@@ -199,6 +199,13 @@ construe_add_module(app SHARED
   PRIVATE_DEPS
     construe_app_lib
     construe_build_stamp)
+if(EMSCRIPTEN)
+  set(CMAKE_AUTOMOC OFF)
+  qt_add_executable(construe main.cpp)
+  target_link_libraries(construe PRIVATE construe::app)
+  construe_wasm_page(construe)
+  return()
+endif()
 add_executable(construe WIN32 main.cpp ${CONSTRUE_RC})
 construe_long_paths(construe)
 target_link_libraries(construe PRIVATE construe::app)

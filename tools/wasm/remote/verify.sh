@@ -5,7 +5,7 @@
 # Build and check the WebAssembly port on another machine instead of this one.
 #
 #     tools/wasm/remote/verify.sh                     # this tree as it is, new files too: build, kernel, library
-#     tools/wasm/remote/verify.sh --step kernel       # some steps: build, kernel, library, all, hang
+#     tools/wasm/remote/verify.sh --step kernel       # some steps: build, app (quick link), page (for publishing), kernel, library, all, hang
 #     tools/wasm/remote/verify.sh --step kernel,hang
 #     tools/wasm/remote/verify.sh --run 'ls build'    # a command in the tree there, with the build environment
 #     tools/wasm/remote/verify.sh --clean             # drop the build folder first

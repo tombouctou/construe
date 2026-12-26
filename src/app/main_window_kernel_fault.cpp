@@ -90,8 +90,10 @@ void MainWindow::offerRestartAfterKernelFault() {
     }
     const QString appImage = QString::fromStdString(app_service::runningAppImage());
     const QString program = appImage.isEmpty() ? QCoreApplication::applicationFilePath() : appImage;
+#if QT_CONFIG(process)
     if (paths.isEmpty()) QProcess::startDetached(program, {});
     for (const QString& p : paths) QProcess::startDetached(program, {p});
+#endif
     for (const auto& w : all) {
         if (!w) continue;
         w->closeConfirmed_ = true;

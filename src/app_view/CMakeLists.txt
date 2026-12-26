@@ -20,6 +20,8 @@ construe_add_module(app_view SHARED
     gl_setup.h
     gl_textures.cpp
     gl_textures.h
+    gl_widget.cpp
+    gl_widget.h
     part_picture.cpp
     part_picture.h
     part_picture_view.h
@@ -66,4 +68,7 @@ construe_add_module(app_view SHARED
 )
 if(WIN32)
   target_link_libraries(construe_app_view PRIVATE dwmapi)
+endif()
+if(EMSCRIPTEN)
+  target_link_libraries(construe_app_view PRIVATE Qt6::GuiPrivate)
 endif()

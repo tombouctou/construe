@@ -25,7 +25,7 @@ build() {
   if [ "$(cat build/wasm/.emscripten 2>/dev/null)" != "$tools" ]; then
     rm -f build/wasm/bin/*.js; mkdir -p build/wasm; echo "$tools" >build/wasm/.emscripten
   fi
-  cmake --preset wasm-emscripten -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" "$@" >"$out/configure.log" 2>&1 || { tail -20 "$out/configure.log"; return 1; }
+  cmake --preset "${preset:-wasm-emscripten}" -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" "$@" >"$out/configure.log" 2>&1 || { tail -20 "$out/configure.log"; return 1; }
 }
 make() { # <target>
   cmake --build --preset wasm --target "$1" -- -k 0 -j "$JOBS" >"$out/build.log" 2>&1 && return
@@ -35,6 +35,8 @@ make() { # <target>
 
 step_build() { build && make construe_wasm_check; }
 step_all() { build && make all; }
+step_app() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS="--profiling-funcs -O1" && make construe; }
+step_page() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS= && make construe; }
 step_kernel() {
   local rc=0
   timeout 900 "$node" $check kernel >"$out/kernel.txt" 2>&1 || rc=1
@@ -61,11 +63,11 @@ step_run() { bash -c "$CONSTRUE_REMOTE_RUN"; }
 
 result=0
 for s in ${1//,/ }; do
-  case $s in build | all | kernel | library | hang | run) ;; *) echo "unknown step $s"; exit 3 ;; esac
+  case $s in build | all | app | page | kernel | library | hang | run) ;; *) echo "unknown step $s"; exit 3 ;; esac
   t=$(date +%s) rc=0
   echo "== $s"; step "$s"
   "step_$s" || rc=1 result=1
   echo "== $s: $([ $rc = 0 ] && echo passed || echo FAILED), $(($(date +%s) - t)) s"
-  case $s-$rc in build-1 | all-1) break ;; esac
+  case $s-$rc in build-1 | all-1 | app-1 | page-1) break ;; esac
 done
 exit $result

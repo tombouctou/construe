@@ -2823,7 +2823,7 @@ void MainWindow::pinTreeHighlight(const std::string& id, const QString& kind) {
 
 void MainWindow::clearTreeHighlight() {
     if (treePinned_.first.empty()) return;
-    treePinned_ = {};
+    treePinned_ = std::pair<std::string, QString>();
     treeFeatureHovered({}, {});
 }
 
@@ -2936,7 +2936,7 @@ void MainWindow::resetForTest() {
     resetKernelFaultOfferForTest();
     setDisplayStyle(DisplayStyle::ShadedEdges);
     setViewAnalysis(ViewAnalysis::None);
-    treePinned_ = {};
+    treePinned_ = std::pair<std::string, QString>();
     recentCommands_.clear();
     if (search_) search_->hide();
     view_->setSelection({});

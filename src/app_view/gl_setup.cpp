@@ -146,6 +146,10 @@ CONSTRUE_APP_VIEW_API const char* glAutoSoftwareVersion() { return g_autoSoftwar
 CONSTRUE_APP_VIEW_API void configureBeforeApplication(bool testMode) {
     installTerminateReporter();
     QSurfaceFormat f;
+#ifdef __EMSCRIPTEN__
+    f.setRenderableType(QSurfaceFormat::OpenGLES);
+    f.setVersion(3, 0);
+#else
     if (qEnvironmentVariableIsEmpty("CONSTRUE_GL_COMPAT")) {
         f.setVersion(3, 3);
         f.setProfile(QSurfaceFormat::CoreProfile);
@@ -154,6 +158,7 @@ CONSTRUE_APP_VIEW_API void configureBeforeApplication(bool testMode) {
         f.setProfile(QSurfaceFormat::CompatibilityProfile);
         f.setOption(QSurfaceFormat::DeprecatedFunctions);
     }
+#endif
     f.setDepthBufferSize(24);
     f.setSamples(testMode ? 0 : 4);
     QSurfaceFormat::setDefaultFormat(f);

@@ -520,7 +520,7 @@ FramePanel::FramePanel(PanelModel& model, QWidget* parent) : FeaturePanel(model,
             if (joint_.first.empty()) nodeArmed_ = !nodeArmed_;
             else {
                 nodeArmed_ = false;
-                joint_ = {};
+                joint_ = std::pair<std::string, std::string>();
                 jointPairs_.clear();
                 jointPairCaption_->setVisible(false);
                 jointPair_->setVisible(false);
@@ -1223,7 +1223,7 @@ void FramePanel::startNew(const std::optional<std::string>&) {
     current_ = 0;
     member_.clear();
     joints_ = Json::array();
-    joint_ = {};
+    joint_ = std::pair<std::string, std::string>();
     trims_ = Json::array(), plates_ = Json::array(), end_ = 1, sheet_.clear();
     search_->clear();
     chain_->setChecked(true);
@@ -1262,7 +1262,7 @@ void FramePanel::startEdit(const std::string& featureId) {
     }
     if (groups_.empty()) groups_ = {Group{}}, groups_[0].id = "g1";
     joints_ = def.value("joints", Json::array());
-    joint_ = {};
+    joint_ = std::pair<std::string, std::string>();
     trims_ = def.value("trims", Json::array()), plates_ = def.value("plates", Json::array()), end_ = 1, sheet_.clear();
     if (f->tolerances() && f->tolerances()->is_object())
         for (const auto& [key, tol] : f->tolerances()->items())
