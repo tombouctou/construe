@@ -31,6 +31,7 @@
 #include "app_view/scene.h"
 
 #include "app_service/constraint_commands.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/hotkeys_table.h"
 #include "app_assembly/drive_dialog_api.h"
 #include "app_widgets/icons.h"
@@ -831,7 +832,7 @@ void MainWindow::cmdExportStep(const std::string& csys) {
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
     const std::string active = api::core(model_->session()).document().document->active().id();
     const QString suggested = QString::fromStdString(api_exchange_mesh::of(model_->session()).exportFileName(active)) + ".step";
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.main.exportStep"), suggested, "STEP (*.step *.stp)", nullptr, opt);
+    QString path = pickSaveFile(this, txt("ui.main.exportStep"), suggested, "STEP (*.step *.stp)", nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(".step", Qt::CaseInsensitive) && !path.endsWith(".stp", Qt::CaseInsensitive)) path += ".step";
     auto r = api_exchange_brep::of(model_->session()).exportStep(path.toStdString(), std::nullopt, csys);
@@ -849,17 +850,26 @@ void MainWindow::cmdExportStep(const std::string& csys) {
 
 void MainWindow::cmdImportStep() {
     if (mode_ != Mode::Part) return;
-    pickImportFile(txt("ui.main.importStep"), txt("ui.main.stepFiles"), [this](const QString& path) { beginStepImport(path); });
+    QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
+    const QString path = pickOpenFile(this, txt("ui.main.importStep"), QString(), txt("ui.main.stepFiles"), nullptr, opt);
+    if (path.isEmpty()) return;
+    beginStepImport(path);
 }
 
 void MainWindow::cmdImportIges() {
     if (mode_ != Mode::Part) return;
-    pickImportFile(txt("ui.main.importIges"), "IGES (*.igs *.iges)", [this](const QString& path) { beginImport(path, false); });
+    QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
+    const QString path = pickOpenFile(this, txt("ui.main.importIges"), QString(), "IGES (*.igs *.iges)", nullptr, opt);
+    if (path.isEmpty()) return;
+    beginImport(path, false);
 }
 
 void MainWindow::cmdImportMesh() {
     if (mode_ != Mode::Part) return;
-    pickImportFile(txt("ui.main.importMesh"), txt("ui.main.meshesStl3mfStlStl"), [this](const QString& path) { beginImport(path, true); });
+    QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
+    const QString path = pickOpenFile(this, txt("ui.main.importMesh"), QString(), txt("ui.main.meshesStl3mfStlStl"), nullptr, opt);
+    if (path.isEmpty()) return;
+    beginImport(path, true);
 }
 
 void MainWindow::cmdReconstruct() {
@@ -990,10 +1000,10 @@ void MainWindow::acceptExport() {
     const QString ext = fk.ext;
     QString path;
     if (o->perPart) {
-        path = QFileDialog::getExistingDirectory(this, txt("ui.main.exportStlFolder"), QString(), opt | QFileDialog::ShowDirsOnly);
+        path = pickOutputFolder(this, txt("ui.main.exportStlFolder"), QString(), opt | QFileDialog::ShowDirsOnly);
         if (path.isEmpty()) return;
     } else {
-        path = QFileDialog::getSaveFileName(this, fk.title, suggested + ext, fk.filter, nullptr, opt);
+        path = pickSaveFile(this, fk.title, suggested + ext, fk.filter, nullptr, opt);
         if (path.isEmpty()) return;
         if (!path.endsWith(ext, Qt::CaseInsensitive)) path += ext;
     }
@@ -1016,7 +1026,7 @@ void MainWindow::acceptIgesExport() {
     if (!o) return;
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
     const QString suggested = QString::fromStdString(api_exchange_mesh::of(model_->session()).exportFileName(o->element));
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.export.titleIges"), suggested + ".igs", "IGES (*.igs *.iges)", nullptr, opt);
+    QString path = pickSaveFile(this, txt("ui.export.titleIges"), suggested + ".igs", "IGES (*.igs *.iges)", nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(".igs", Qt::CaseInsensitive) && !path.endsWith(".iges", Qt::CaseInsensitive)) path += ".igs";
     auto r = exportAsShown() ? api_exchange_brep::of(model_->session()).exportIgesAsShown(path.toStdString(), *o)
@@ -1039,11 +1049,11 @@ void MainWindow::acceptFlatExport() {
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
     QString path;
     if (o->perPart) {
-        path = QFileDialog::getExistingDirectory(this, txt("ui.main.exportFlatPatternDxfFolder"), QString(), opt | QFileDialog::ShowDirsOnly);
+        path = pickOutputFolder(this, txt("ui.main.exportFlatPatternDxfFolder"), QString(), opt | QFileDialog::ShowDirsOnly);
         if (path.isEmpty()) return;
     } else {
         const QString suggested = QString::fromStdString(api_exchange_mesh::of(model_->session()).exportFileName(o->element));
-        path = QFileDialog::getSaveFileName(this, txt("ui.common.exportFlatPatternDxf"), suggested + ".dxf", "DXF (*.dxf)", nullptr, opt);
+        path = pickSaveFile(this, txt("ui.common.exportFlatPatternDxf"), suggested + ".dxf", "DXF (*.dxf)", nullptr, opt);
         if (path.isEmpty()) return;
         if (!path.endsWith(".dxf", Qt::CaseInsensitive)) path += ".dxf";
     }

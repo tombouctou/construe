@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Arsenii Kurin — https://github.com/vlesu/construe
 // Part of construe. Use, copying and modification only under the GNU AGPL v3; see LICENSE.
 
+#include "app/long_operation.h"
 #include "app/main_window.h"
 
 #include "app/element_clipboard.h"
@@ -11,6 +12,7 @@
 #include "app_service/windows.h"
 #include "app_view/part_picture_view.h"
 #include "app/kernel_fault_offer.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/session_log_api.h"
 #include "app_widgets/ui_clock.h"
 
@@ -807,6 +809,9 @@ void MainWindow::updateTitle() {
     const auto p = api::core(model_->session()).path();
     const QString name = p ? QFileInfo(QString::fromStdString(*p)).fileName() : QString(txt("ui.main.untitled"));
     setWindowTitle("construe — " + name + (info.modified ? "*" : ""));
+#ifdef __EMSCRIPTEN__
+    askBeforeLeaving(info.modified);
+#endif
 }
 
 QString MainWindow::dofText() const { return statusDof_->text(); }
@@ -1472,7 +1477,7 @@ void MainWindow::cmdOpen() {
     if (!modeTraits(mode_).documentCommands) return;
     if (!confirmDiscard()) return;
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.common.open"), {}, txt("ui.main.documentsConstrueFcstdConstrueDocument"),
+    const QString path = pickOpenFile(this, txt("ui.common.open"), {}, txt("ui.main.documentsConstrueFcstdConstrueDocument"),
                                                       nullptr, opt);
     if (path.isEmpty()) return;
     requestOpen(path, false);
@@ -1777,13 +1782,16 @@ bool MainWindow::cmdSave() {
 
 bool MainWindow::cmdSaveAs() {
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.main.saveAs"), {}, txt("ui.common.construeDocumentConstrue"), nullptr, opt);
+    QString path = pickSaveFile(this, txt("ui.main.saveAs"), {}, txt("ui.common.construeDocumentConstrue"), nullptr, opt);
     if (path.isEmpty()) return false;
     if (!path.endsWith(".construe", Qt::CaseInsensitive)) path += ".construe";
     return startSave(path);
 }
 
 bool MainWindow::startSave(const std::optional<QString>& path) {
+#ifdef __EMSCRIPTEN__
+    downloadWhenWritten(path ? *path : QString::fromStdString(api::core(model_->session()).path().value_or(std::string())));
+#endif
     QPointer<MainWindow> self(this);
     auto target = std::make_shared<QString>();
     auto s = model_->startSave(path ? std::optional<std::string>(path->toStdString()) : std::nullopt, [self, target](const Status& st) {
@@ -1814,6 +1822,7 @@ void MainWindow::saveEnded(const QString& file, const Status& st) {
 }
 
 bool MainWindow::waitSaved() {
+    const InputHold hold;
     while (model_->savePending())
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents | QEventLoop::WaitForMoreEvents);
     return lastSaveOk_;

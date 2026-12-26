@@ -10,6 +10,7 @@
 
 #include "app_widgets/captions.h"
 #include "app_widgets/dialog_buttons_api.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/icons.h"
 #include "app_widgets/messages.h"
 #include "app_widgets/panel_header_api.h"
@@ -375,7 +376,7 @@ void MainWindow::acceptDrawingPick() {
     }
     const bool dxf = pickPurpose_ == PickPurpose::Dxf, svg = pickPurpose_ == PickPurpose::Svg;
     const QString ext = dxf ? ".dxf" : svg ? ".svg" : ".pdf";
-    QString path = QFileDialog::getSaveFileName(this, txt(dxf ? "ui.drawing.exportDxf" : svg ? "ui.drawing.exportSvg" : "ui.drawing.exportPdf"),
+    QString path = pickSaveFile(this, txt(dxf ? "ui.drawing.exportDxf" : svg ? "ui.drawing.exportSvg" : "ui.drawing.exportPdf"),
                                                 suggested + ext, dxf ? "DXF (*.dxf)" : svg ? "SVG (*.svg)" : "PDF (*.pdf)", nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(ext, Qt::CaseInsensitive)) path += ext;

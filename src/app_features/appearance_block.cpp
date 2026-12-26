@@ -5,6 +5,7 @@
 #include "app_features/appearance_block.h"
 
 #include "app_features/panel_model.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 #include "api/core.h"
 #include "appearance/appearance.h"
@@ -265,7 +266,7 @@ void AppearanceBlock::openEditor() {
         const std::string role = m.role;
         connect(load, &QPushButton::clicked, &dlg, [&, key, role] {
             const QFileDialog::Options opt = testMode ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-            const QString path = QFileDialog::getOpenFileName(&dlg, txt("ui.props.appearanceLoad"), {}, txt("ui.props.appearanceImages"), nullptr, opt);
+            const QString path = pickOpenFile(&dlg, txt("ui.props.appearanceLoad"), {}, txt("ui.props.appearanceImages"), nullptr, opt);
             if (path.isEmpty()) return;
             auto id = loadImage(path, role, origin->text().toStdString(), "");
             if (!id) {

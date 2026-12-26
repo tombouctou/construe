@@ -7,6 +7,7 @@
 #include "api_exchange_brep/brep.h"
 #include "api_exchange_freecad/freecad.h"
 #include "api_exchange_mesh/mesh.h"
+#include "app_widgets/file_dialogs.h"
 #include "io_mesh/exchange_report.h"
 #include "api_reconstruct/reconstruction.h"
 #include "app/main_window.h"
@@ -25,36 +26,10 @@
 #include <QInputDialog>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QTemporaryDir>
 
 #include <algorithm>
 
 namespace construe::app {
-
-void MainWindow::pickImportFile(const QString& title, const QString& filter, const std::function<void(const QString&)>& picked) {
-#ifdef __EMSCRIPTEN__
-    // The page gets the content of the file, not its path: the kernel reads a copy in the file system of the page.
-    (void)title;
-    QFileDialog::getOpenFileContent(filter, [this, picked](const QString& name, const QByteArray& content) {
-        if (name.isEmpty() || mode_ != Mode::Part) return;
-        auto dir = std::make_unique<QTemporaryDir>();
-        const QString path = dir->filePath(QFileInfo(name).fileName());
-        QFile f(path);
-        if (!f.open(QIODevice::WriteOnly) || f.write(content) != content.size()) {
-            const QString why = dir->isValid() ? f.errorString() : dir->errorString();
-            feedback_->fail(Error("IO_WRITE").with("detail", (path + ": " + why).toStdString()).with("file", name.toStdString()));
-            return;
-        }
-        f.close();
-        importUpload_ = std::move(dir);
-        picked(path);
-    }, this);
-#else
-    QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, title, QString(), filter, nullptr, opt);
-    if (!path.isEmpty()) picked(path);
-#endif
-}
 
 void MainWindow::beginStepImport(const QString& path) {
     if (!isZipPath(path)) return beginImport(path, false);
@@ -223,7 +198,7 @@ void MainWindow::cmdImportFcstd() {
     if (mode_ != Mode::Part) return;
     if (!confirmDiscard()) return;
     QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.main.importFreecad"), QString(), "FreeCAD (*.FCStd)", nullptr, opt);
+    const QString path = pickOpenFile(this, txt("ui.main.importFreecad"), QString(), "FreeCAD (*.FCStd)", nullptr, opt);
     if (path.isEmpty()) return;
     openFcstdPath(path);
 }
@@ -281,7 +256,7 @@ void MainWindow::cmdExportFcstd(bool activeOnly) {
     const std::string active = api::core(session).document().document->active().id();
     QString suggested = QString::fromStdString(api_exchange_mesh::of(session).exportFileName(active));
     if (!activeOnly && api::core(session).path()) suggested = QFileInfo(QString::fromStdString(*api::core(session).path())).completeBaseName();
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.main.exportFreecad"), suggested + ".FCStd", "FreeCAD (*.FCStd)", nullptr, opt);
+    QString path = pickSaveFile(this, txt("ui.main.exportFreecad"), suggested + ".FCStd", "FreeCAD (*.FCStd)", nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(".fcstd", Qt::CaseInsensitive)) path += ".FCStd";
     const QString file = QFileInfo(path).fileName();

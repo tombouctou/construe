@@ -7,6 +7,7 @@
 #include "api_variables/variables.h"
 #include "api/core.h"
 
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 #include "app_sketch/sketch_editor.h"
 #include "sketch/data.h"
@@ -159,7 +160,7 @@ void UnderlayPanel::refresh() {
 
 void UnderlayPanel::chooseFile() {
     QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.underlay.open"), {}, txt("ui.underlay.fileFilter"), nullptr, opt);
+    const QString path = pickOpenFile(this, txt("ui.underlay.open"), {}, txt("ui.underlay.fileFilter"), nullptr, opt);
     if (!path.isEmpty()) insertFile(path);
 }
 

@@ -8,6 +8,7 @@
 #include "app_features/study_panel_api.h"
 #include "app_view/view.h"
 #include "app_widgets/command_menu.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 
 #include "api/core.h"
@@ -39,7 +40,7 @@ void MainWindow::openStudy(const std::string& id, bool results) {
         study_ = app_features::createStudyPanel(*model_, view_);
         study_->setFileChooser([this](const QString& title, const QString& name, const QString& filter) {
             const QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-            return QFileDialog::getSaveFileName(this, title, name, filter, nullptr, opt);
+            return pickSaveFile(this, title, name, filter, nullptr, opt);
         });
         study_->onSceneChanged(this, [this] {
             if (!study_->resultBodies().empty()) view_->setBodies(study_->resultBodies());

@@ -95,7 +95,6 @@
 #include <QStackedWidget>
 #include <QTableWidget>
 #include <QTabWidget>
-#include <QTemporaryDir>
 #include <QTimer>
 #include <QToolButton>
 
@@ -590,7 +589,6 @@ public:
     void acceptIgesExport();
     void cmdExportStep(const std::string& csys = {});
     void cmdImportStep();
-    void pickImportFile(const QString& title, const QString& filter, const std::function<void(const QString&)>& picked);
     void beginStepImport(const QString& path);
     void cmdImportIges();
     void cmdImportMesh();
@@ -1314,7 +1312,6 @@ private:
     app_library::SolutionRecorder* solutionRecorder_ = nullptr;
     QString importPath_;
     std::shared_ptr<StepArchive> importArchive_;
-    std::unique_ptr<QTemporaryDir> importUpload_;
     bool importMesh_ = false;
     app_service::DocumentSettingsPanel* settingsPanel_ = nullptr;
     UnderlayPanel* underlay_ = nullptr;

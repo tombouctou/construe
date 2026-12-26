@@ -152,6 +152,9 @@ QStringList loadRecent(const QString& dir) {
     QStringList out;
     for (const auto& v : j.object().value("recent").toArray())
         if (v.isString() && !v.toString().isEmpty()) out << v.toString();
+#ifdef __EMSCRIPTEN__  // the files of an earlier visit are gone
+    out.removeIf([](const QString& p) { return !QFileInfo::exists(p); });
+#endif
     while (out.size() > RECENT_FILES_MAX) out.removeLast();
     return out;
 }

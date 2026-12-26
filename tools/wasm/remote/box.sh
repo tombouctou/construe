@@ -33,12 +33,20 @@ make() { # <target>...
   return 1
 }
 
+tool_licenses() { # the page contains the system libraries of Emscripten
+  local em=${EMSDK:?}/upstream/emscripten to=build/wasm/bin/licenses-emscripten
+  mkdir -p $to && cp "$em/LICENSE" $to/Emscripten.txt && cp "$em/system/lib/libc/musl/COPYRIGHT" $to/musl.txt &&
+    cp "$em/system/lib/libcxx/LICENSE.TXT" $to/libcxx.txt
+}
+valid_module() { # the compiler has written functions that browsers refuse
+  "$node" --experimental-wasm-jspi -e 'new WebAssembly.Module(require("fs").readFileSync("build/wasm/bin/construe.wasm"))'
+}
 pack_bridge() { bash tools/wasm/bridge/pack.sh build/wasm/bin; }
 
 step_build() { build && make construe_wasm_check; }
 step_all() { build && make all; }
 step_app() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS="--profiling-funcs -O1" && make construe construe_bridge_core && pack_bridge; }
-step_page() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS= && make construe construe_bridge_core && pack_bridge; }
+step_page() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS= && make construe construe_bridge_core && pack_bridge && tool_licenses && valid_module; }
 step_kernel() {
   local rc=0
   timeout 900 "$node" $check kernel >"$out/kernel.txt" 2>&1 || rc=1

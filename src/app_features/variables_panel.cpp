@@ -9,6 +9,7 @@
 
 #include "app_features/panel_model.h"
 #include "app_widgets/expr_input.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/keys.h"
 #include "app_widgets/messages.h"
 #include "app_widgets/popup_box.h"
@@ -686,7 +687,7 @@ void VariablesPanel::applyTableText(const QString& text) {
 
 void VariablesPanel::importCsv() {
     const QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.variables.importVariantTable"), {}, "CSV (*.csv)", nullptr, opt);
+    const QString path = pickOpenFile(this, txt("ui.variables.importVariantTable"), {}, "CSV (*.csv)", nullptr, opt);
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) return error(Error("IO_READ").with("file", path.toStdString()));
@@ -700,7 +701,7 @@ void VariablesPanel::exportCsv() {
     auto t = api_variables::of(model_.session()).variantTableText(currentTable_, ',');
     if (!t) return error(t.error());
     const QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.variables.exportVariantTable"), tableSelect_->currentText() + ".csv", "CSV (*.csv)", nullptr, opt);
+    QString path = pickSaveFile(this, txt("ui.variables.exportVariantTable"), tableSelect_->currentText() + ".csv", "CSV (*.csv)", nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(".csv")) path += ".csv";
     QFile f(path);

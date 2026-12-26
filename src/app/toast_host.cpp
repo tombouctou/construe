@@ -261,6 +261,7 @@ void ToastHost::dismiss(QWidget* frame) {
 
 QWidget* ToastHost::add(const QString& t, ToastKind kind, std::vector<ToastAction> actions, const QString& title) {
     history_ << t;
+    [[maybe_unused]] const bool withActions = !actions.empty();
     const bool error = kind == ToastKind::Error;
     const QString logged = title.isEmpty() ? t : title + ": " + t;
     logSessionRaw(error ? "error" : kind == ToastKind::Warning ? "warning" : "info", "notification: " + logged);
@@ -355,7 +356,12 @@ QWidget* ToastHost::add(const QString& t, ToastKind kind, std::vector<ToastActio
         anim->start(QAbstractAnimation::DeleteWhenStopped);
     }
     connect(&frame->timer(), &QTimer::timeout, this, close);
-    frame->startTimer(toastDurationMs(kind));
+    int duration = toastDurationMs(kind);
+#ifdef __EMSCRIPTEN__
+    // The offer to restore unsaved work comes right after the page has loaded, when nobody looks at it yet.
+    if (withActions && duration > 0) duration = 30000;
+#endif
+    frame->startTimer(duration);
     frame->onHover = [this] { emit placesChanged(); };
     last_ = frame;
     return frame;

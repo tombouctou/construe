@@ -8,5 +8,7 @@ set(VCPKG_LIBRARY_LINKAGE static)
 set(VCPKG_CMAKE_SYSTEM_NAME Emscripten)
 set(VCPKG_BUILD_TYPE release)
 set(VCPKG_CHAINLOAD_TOOLCHAIN_FILE "${VCPKG_ROOT_DIR}/scripts/toolchains/emscripten.cmake")
-set(VCPKG_C_FLAGS "-fexceptions -ffp-contract=off -pthread")
-set(VCPKG_CXX_FLAGS "-fexceptions -ffp-contract=off -pthread")
+# OpenCASCADE turns signals of the processor into exceptions with setjmp() in every try block. A page has no such signals,
+# and the compiler makes invalid code of setjmp() together with the exceptions of WebAssembly.
+set(VCPKG_C_FLAGS "-fwasm-exceptions -ffp-contract=off -pthread")
+set(VCPKG_CXX_FLAGS "-UOCC_CONVERT_SIGNALS -fwasm-exceptions -ffp-contract=off -pthread")

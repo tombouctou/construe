@@ -52,6 +52,8 @@ construe_add_module(app_widgets SHARED
     expr_field_api.h
     expr_input.cpp
     expr_input.h
+    file_dialogs.cpp
+    file_dialogs.h
     flip_button.cpp
     flip_button.h
     hotkeys_table.h
@@ -151,6 +153,9 @@ construe_add_module(app_widgets SHARED
     construe::api_annotations
     construe::api_drawing
 )
+if(EMSCRIPTEN)
+  target_link_libraries(construe_app_widgets PRIVATE Qt6::CorePrivate)
+endif()
 set_property(DIRECTORY PROPERTY RULE_LAUNCH_CUSTOM "\"${CMAKE_COMMAND}\" -E env QT_RCC_SOURCE_DATE_OVERRIDE=1")
 set(CONSTRUE_ICON_SIZES 16 24 32 48 64 128 256)
 set(CONSTRUE_ICON_PNGS)

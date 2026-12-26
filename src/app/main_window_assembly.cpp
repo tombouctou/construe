@@ -22,6 +22,7 @@
 #include "api_sections/sections.h"
 #include "api_variables/variables.h"
 #include "app_view/scene.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/selection_field_api.h"
 
 #include "app_service/constraint_commands.h"
@@ -260,7 +261,7 @@ void MainWindow::insertFromFile() {
         return;
     }
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.assembly.insertFromFile"), {},
+    const QString path = pickOpenFile(this, txt("ui.assembly.insertFromFile"), {},
                                                       QString(txt("ui.common.construeDocumentConstrue")) + ";;FreeCAD (*.FCStd)", nullptr, opt);
     if (path.isEmpty()) return;
     const bool freecad = path.endsWith(".fcstd", Qt::CaseInsensitive);

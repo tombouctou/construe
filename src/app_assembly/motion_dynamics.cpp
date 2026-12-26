@@ -5,6 +5,7 @@
 #include "app_assembly/motion_panel.h"
 
 #include "app_features/panel_model.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 #include "doc/model.h"
 #include "dynamics/dynamics.h"
@@ -767,7 +768,7 @@ void MotionPanelImpl::saveDynamicsCsv() {
     if (!dynResult_) solveDynamics();
     if (!dynResult_) return;
     QString path = csvPath_->text().trimmed();
-    if (path.isEmpty()) path = QFileDialog::getSaveFileName(this, T("ui.motion.saveCsv"), QString(), "CSV (*.csv)");
+    if (path.isEmpty()) path = app::pickSaveFile(this, T("ui.motion.saveCsv"), QString(), "CSV (*.csv)");
     if (path.isEmpty()) return;
     std::vector<std::string> cols = {"t"};
     const auto chosen = chosenColumns();

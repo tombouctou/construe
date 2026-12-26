@@ -9,6 +9,7 @@
 #include "app_widgets/command_menu.h"
 #include "app_drawing/panels.h"
 
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/icons.h"
 #include "app_features/measure_panel_api.h"
 #include "app_drawing/sheet_snap.h"
@@ -1069,7 +1070,7 @@ void MainWindow::cmdExportSheet(exchange::SheetFileFormat format) {
     const QString kind = format == exchange::SheetFileFormat::Pdf ? "PDF" : format == exchange::SheetFileFormat::Svg ? "SVG" : "DXF";
     const QString ext = "." + kind.toLower();
     const QString suggested = QString::fromStdString(api_exchange_mesh::of(model_->session()).exportFileName(drawing, currentSheet_)) + ext;
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.drawing.export") + kind, suggested, kind + " (*" + ext + ")", nullptr, opt);
+    QString path = pickSaveFile(this, txt("ui.drawing.export") + kind, suggested, kind + " (*" + ext + ")", nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(ext, Qt::CaseInsensitive)) path += ext;
     auto r = api_drawing::drawingsOf(model_->session()).exportSheet(currentSheet_, path.toStdString(), format);
@@ -1092,7 +1093,7 @@ void MainWindow::cmdCutTableCsv(const std::string& tableId) {
         return;
     }
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    QString path = QFileDialog::getSaveFileName(this, QString::fromUtf8(txt("ui.sheetTable.cutCsv")), QString::fromUtf8(txt("ui.sheetTable.cutCsvName")) + ".csv", "CSV (*.csv)", nullptr, opt);
+    QString path = pickSaveFile(this, QString::fromUtf8(txt("ui.sheetTable.cutCsv")), QString::fromUtf8(txt("ui.sheetTable.cutCsvName")) + ".csv", "CSV (*.csv)", nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(".csv", Qt::CaseInsensitive)) path += ".csv";
     QFile f(path);
@@ -1113,7 +1114,7 @@ void MainWindow::cmdSpecCsv() {
         return;
     }
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    QString path = QFileDialog::getSaveFileName(this, QString::fromUtf8(txt("ui.spec.saveCsv")), QString::fromStdString(d->active().name()) + ".csv",
+    QString path = pickSaveFile(this, QString::fromUtf8(txt("ui.spec.saveCsv")), QString::fromStdString(d->active().name()) + ".csv",
                                                 "CSV (*.csv)", nullptr, opt);
     if (path.isEmpty()) return;
     if (QFileInfo(path).suffix().isEmpty()) path += ".csv";
@@ -1185,7 +1186,7 @@ void MainWindow::placeViewFromFile(DrawingTool tool) {
         return;
     }
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.drawing.modelViewFromFile"), {}, txt("ui.common.construeDocumentConstrue"), nullptr, opt);
+    const QString path = pickOpenFile(this, txt("ui.drawing.modelViewFromFile"), {}, txt("ui.common.construeDocumentConstrue"), nullptr, opt);
     if (path.isEmpty()) return;
     auto els = api_links::of(model_->session()).fileElements(path.toStdString());
     if (!els) {

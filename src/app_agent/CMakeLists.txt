@@ -65,6 +65,9 @@ construe_add_module(app_agent SHARED
     construe::app_service
     Qt6::Network
 )
+if(EMSCRIPTEN)
+  target_link_libraries(construe_app_agent PRIVATE Qt6::CorePrivate)
+endif()
 target_precompile_headers(construe_app_agent PRIVATE
   <QtWidgets> <QtGui> <nlohmann/json.hpp> <Eigen/Core> <Eigen/Geometry>
   <algorithm> <functional> <map> <memory> <optional> <set> <string> <vector>)

@@ -6,7 +6,10 @@
 #ifdef __EMSCRIPTEN__
 
 #include <emscripten/em_js.h>
-#include <emscripten/emscripten.h>
+#include <emscripten/val.h>
+
+#include <QScopeGuard>
+#include <QtCore/private/qwasmsuspendresumecontrol_p.h>
 
 #include <cstdlib>
 #include <utility>
@@ -27,10 +30,11 @@ EM_JS(char*, construe_agents_text, (int what), {
     return stringToNewUTF8(key);
 });
 
-EM_JS(void, construe_agents_start, (int firstPort, int ports, int everyMs), {
+EM_JS(void, construe_agents_start, (int firstPort, int ports, int everyMs, int waker), {
     if (globalThis.construeAgents) return;
     const a = globalThis.construeAgents = { next: 0, open: new Map(), busy: new Set(), events: [], timer: 0 };
-    const push = (kind, id, line) => { a.events.push({ kind, id, line }); _construe_agents_wake(); };
+    const wake = Module.qtSuspendResumeControl.eventHandlers[waker];
+    const push = (kind, id, line) => { a.events.push({ kind, id, line }); wake(); };
     const look = () => {
         for (let port = firstPort; port < firstPort + ports; ++port) {
             if (a.busy.has(port)) continue;
@@ -40,7 +44,7 @@ EM_JS(void, construe_agents_start, (int firstPort, int ports, int everyMs), {
             ws.onopen = () => { id = ++a.next; a.open.set(id, ws); push(1, id, ""); };
             ws.onmessage = e => {
                 if (typeof e.data !== 'string') return;
-                if (e.data) push(2, id, e.data); else _construe_agents_wake();
+                if (e.data) push(2, id, e.data); else wake();
             };
             ws.onclose = () => { a.busy.delete(port); if (id && a.open.delete(id)) push(3, id, ""); };
         }
@@ -81,10 +85,9 @@ namespace {
 constexpr int FIRST_PORT = 47610, PORTS = 8;  // the same numbers are in tools/wasm/bridge/construe-bridge.mjs
 constexpr int LOOK_MS = 3000;
 
-std::function<void()>& wakeCallback() {
-    static std::function<void()> f;
-    return f;
-}
+// The browser calls JavaScript while the program is suspended inside exec(), where C++ code must not wait. A handler of
+// Qt resumes the program and runs inside its event loop, where the commands of agents may wait for anything.
+uint32_t g_waker = 0;
 
 std::string taken(char* text) {
     std::string s = text ? text : "";
@@ -94,19 +97,6 @@ std::string taken(char* text) {
 
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE void construe_agents_wake() {
-    static bool inside = false;
-    if (inside || !wakeCallback()) return;
-    inside = true;
-    try {
-        wakeCallback()();
-    } catch (...) {
-        inside = false;
-        throw;
-    }
-    inside = false;
-}
-
 namespace construe::app {
 
 std::string webAgentKey() { return taken(construe_agents_text(0)); }
@@ -114,13 +104,18 @@ std::string webPageOrigin() { return taken(construe_agents_text(1)); }
 std::string webPageFolder() { return taken(construe_agents_text(2)); }
 
 void startWebTransport(std::function<void()> wake) {
-    wakeCallback() = std::move(wake);
-    construe_agents_start(FIRST_PORT, PORTS, LOOK_MS);
+    g_waker = QWasmSuspendResumeControl::get()->registerEventHandler([wake = std::move(wake), inside = false](emscripten::val) mutable {
+        if (inside) return;
+        inside = true;
+        const auto leave = qScopeGuard([&inside] { inside = false; });
+        wake();
+    });
+    construe_agents_start(FIRST_PORT, PORTS, LOOK_MS, int(g_waker));
 }
 
 void stopWebTransport() {
-    wakeCallback() = nullptr;
     construe_agents_stop();
+    if (g_waker) QWasmSuspendResumeControl::get()->removeEventHandler(std::exchange(g_waker, 0));
 }
 
 std::optional<WebEvent> nextWebEvent() {

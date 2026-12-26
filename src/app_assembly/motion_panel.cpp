@@ -7,6 +7,7 @@
 #include "api_assembly/assembly_state.h"
 #include "api_assembly/motion.h"
 #include "app_features/panel_model.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 #include "app_widgets/panel_header_api.h"
 #include "doc/model.h"
@@ -765,7 +766,7 @@ void MotionPanelImpl::trace() {
 
 void MotionPanelImpl::saveTraceCsv() {
     if (traceTable_->rowCount() == 0) trace();
-    const QString path = QFileDialog::getSaveFileName(this, T("ui.motion.saveCsv"), QString(), "CSV (*.csv)");
+    const QString path = app::pickSaveFile(this, T("ui.motion.saveCsv"), QString(), "CSV (*.csv)");
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -790,8 +791,8 @@ void MotionPanelImpl::traceCurve() {
 
 void MotionPanelImpl::browseVideo() {
     const QString f = videoFormat_->currentData().toString();
-    const QString p = f == "png" ? QFileDialog::getExistingDirectory(this, T("ui.motion.recordVideo"))
-                                 : QFileDialog::getSaveFileName(this, T("ui.motion.recordVideo"), QString(), f == "mp4" ? "MP4 (*.mp4)" : "GIF (*.gif)");
+    const QString p = f == "png" ? app::pickOutputFolder(this, T("ui.motion.recordVideo"))
+                                 : app::pickSaveFile(this, T("ui.motion.recordVideo"), QString(), f == "mp4" ? "MP4 (*.mp4)" : "GIF (*.gif)");
     if (!p.isEmpty()) videoPath_->setText(p);
 }
 

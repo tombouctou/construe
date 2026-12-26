@@ -4,6 +4,7 @@
 
 #include "app_widgets/path_list_edit.h"
 
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 
 #include <QDir>
@@ -49,7 +50,7 @@ PathListEdit::PathListEdit(const Names& names, const QString& addText, const QSt
             return;
         }
         const QFileDialog::Options opt = QFileDialog::ShowDirsOnly | (nonNative_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options());
-        const QString dir = QFileDialog::getExistingDirectory(this, txt(folderTitle_), {}, opt);
+        const QString dir = pickFolder(this, txt(folderTitle_), {}, opt);
         if (dir.isEmpty()) return;
         const QStringList cur = paths(), next = withFolder(cur, dir);
         if (next != cur) emit pathsEdited(next);

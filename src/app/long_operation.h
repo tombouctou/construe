@@ -6,6 +6,7 @@
 
 #include "base_error/cancel.h"
 
+#include <QObject>
 #include <QString>
 
 #include <functional>
@@ -13,6 +14,19 @@
 class QWidget;
 
 namespace construe::app {
+
+// While it lives, a wait with ExcludeUserInputEvents gets no input. In a page the event loop of Qt ignores this flag.
+#ifdef __EMSCRIPTEN__
+class InputHold : public QObject {
+public:
+    InputHold();
+    bool eventFilter(QObject* o, QEvent* e) override;
+};
+#else
+struct InputHold {
+    InputHold() {}
+};
+#endif
 
 class LongOperation {
 public:

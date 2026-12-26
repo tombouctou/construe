@@ -5,6 +5,7 @@
 #include "app_service/key_bindings_editor.h"
 
 #include "app_widgets/command_registry.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/keys.h"
 #include "app_widgets/messages.h"
 
@@ -378,7 +379,7 @@ void KeyBindingsEditor::resetView() {
 
 void KeyBindingsEditor::exportKeys() {
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.keys.export"), QString("keys") + KEY_FILE_SUFFIX, txt("ui.keys.fileFilter"), nullptr, opt);
+    QString path = pickSaveFile(this, txt("ui.keys.export"), QString("keys") + KEY_FILE_SUFFIX, txt("ui.keys.fileFilter"), nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(KEY_FILE_SUFFIX)) path += KEY_FILE_SUFFIX;
     QSaveFile f(path);
@@ -391,7 +392,7 @@ void KeyBindingsEditor::exportKeys() {
 
 void KeyBindingsEditor::importKeys() {
     QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.keys.import"), {}, txt("ui.keys.fileFilter"), nullptr, opt);
+    const QString path = pickOpenFile(this, txt("ui.keys.import"), {}, txt("ui.keys.fileFilter"), nullptr, opt);
     if (path.isEmpty()) return;
     QFile f(path);
     const QByteArray data = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();

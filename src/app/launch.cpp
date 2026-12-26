@@ -21,25 +21,32 @@
 #include <QApplication>
 #include <QFileInfo>
 #include <QLocale>
-#include <QMenu>
-#include <QMouseEvent>
 #include <QScreen>
-#include <QStyleOptionToolButton>
 #include <QTimer>
-#include <QToolButton>
 
 #include <cstdio>
 #include <memory>
 #include <string>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/em_js.h>
+
+EM_JS(int, construe_visit, (), { return 1e6 + Math.floor(Math.random() * 1e9); });
+
+// Every page has the process number 42. A recovery copy is offered when its number is not that of this process.
+// The number becomes the owner in the locks of the C library, where bit 30 has a meaning of its own: below 2^30.
+extern "C" int __syscall_getpid() {
+    static const int id = construe_visit();
+    return id;
+}
+#endif
 
 namespace construe::app {
 
 namespace {
 
 #ifdef __EMSCRIPTEN__
-// What Qt does differently in a page:
-// - QToolButton opens its menu with exec(), which a page cannot do: the menu is shown without waiting for it;
-// - a window that is not a dialog opens with its corner in the middle of the page: it is moved to where all of it is seen.
+// A window that is not a dialog opens with its corner in the middle of the page: it is moved to where all of it is seen.
 class PageEvents : public QObject {
 public:
     using QObject::QObject;
@@ -51,31 +58,11 @@ public:
         w->move(page.left() + qMax(0, (page.width() - frame.width()) / 2), page.top() + qMax(0, (page.height() - frame.height()) / 2));
     }
     bool eventFilter(QObject* o, QEvent* e) override {
-        if (e->type() == QEvent::Show && o->isWidgetType()) {
-            auto* w = static_cast<QWidget*>(o);
-            if (w->isWindow() && (w->windowType() == Qt::Window || w->windowType() == Qt::Dialog || w->windowType() == Qt::Tool))
-                QTimer::singleShot(0, w, [w] { keepInside(w); });
-            return false;
-        }
-        if (e->type() != QEvent::MouseButtonPress && e->type() != QEvent::MouseButtonDblClick) return false;
-        auto* b = qobject_cast<QToolButton*>(o);
-        if (!b || !b->isEnabled() || static_cast<QMouseEvent*>(e)->button() != Qt::LeftButton) return false;
-        QMenu* menu = b->menu() ? b->menu() : b->defaultAction() ? b->defaultAction()->menu() : nullptr;
-        if (!menu || b->popupMode() == QToolButton::DelayedPopup) return false;
-        if (b->popupMode() == QToolButton::MenuButtonPopup) {
-            QStyleOptionToolButton opt;
-            opt.initFrom(b);
-            opt.toolButtonStyle = b->toolButtonStyle();
-            opt.features = QStyleOptionToolButton::MenuButtonPopup | QStyleOptionToolButton::HasMenu;
-            opt.subControls = QStyle::SC_ToolButton | QStyle::SC_ToolButtonMenu;
-            const QRect arrow = b->style()->subControlRect(QStyle::CC_ToolButton, &opt, QStyle::SC_ToolButtonMenu, b);
-            if (!arrow.contains(static_cast<QMouseEvent*>(e)->position().toPoint())) return false;
-        }
-        const QSize size = menu->sizeHint();
-        QPoint at = b->mapToGlobal(QPoint(0, b->height()));
-        if (const QScreen* s = b->screen()) at.setX(qMax(s->geometry().left(), qMin(at.x(), s->geometry().right() - size.width())));
-        menu->popup(at);
-        return true;
+        if (e->type() != QEvent::Show || !o->isWidgetType()) return false;
+        auto* w = static_cast<QWidget*>(o);
+        if (w->isWindow() && (w->windowType() == Qt::Window || w->windowType() == Qt::Dialog || w->windowType() == Qt::Tool))
+            QTimer::singleShot(0, w, [w] { keepInside(w); });
+        return false;
     }
 };
 #endif
@@ -106,13 +93,9 @@ int run(int argc, char** argv) {
         else if (std::string(argv[i]) == "--agent-grant" && i + 1 < argc) agentGrant << QString::fromLocal8Bit(argv[++i]);
         else if (std::string(argv[i]) == "--report-trust" && i + 1 < argc) reportTrust = QString::fromLocal8Bit(argv[++i]);
     configureBeforeApplication(testMode);
-#ifdef __EMSCRIPTEN__
-    // The browser runs the events after main() has returned: these live as long as the page.
-    static int appArgc = argc;
-    QApplication& app = *new QApplication(appArgc, argv);
-    app.installEventFilter(new PageEvents(&app));
-#else
     QApplication app(argc, argv);
+#ifdef __EMSCRIPTEN__
+    app.installEventFilter(new PageEvents(&app));
 #endif
     app.setApplicationName("construe");
     app.setWindowIcon(appIcon());
@@ -130,11 +113,7 @@ int run(int argc, char** argv) {
         });
     }
     if (testMode) installTestWindowCloak();
-#ifdef __EMSCRIPTEN__
-    MainWindow& w = *new MainWindow(testMode);
-#else
     MainWindow w(testMode);
-#endif
     if (!reportTrust.isEmpty() && !app_service::setReportTrustToken(app_widgets::AppSettings::shared(testMode),
                                                                   reportTrust.toStdString())) {
         std::fprintf(stderr, "--report-trust: not a trust token of the report server\n");
@@ -161,11 +140,7 @@ int run(int argc, char** argv) {
     if (apiServer) w.startApiServer(apiDataDir.isEmpty() ? storageLayout().dataDir : apiDataDir);
     w.openFromCommandLine(QCoreApplication::arguments());
     if (!testMode) QTimer::singleShot(0, &w, [&w] { w.startInitialSetup(QLocale::system().territory()); });
-#ifdef __EMSCRIPTEN__
-    return 0;
-#else
     return app.exec();
-#endif
 }
 
 }

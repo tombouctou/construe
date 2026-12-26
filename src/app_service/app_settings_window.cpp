@@ -13,6 +13,7 @@
 #include "api_drawing/presentation.h"
 #include "api_local/local_session.h"
 #include "app_widgets/display_style.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/theme.h"
 #include "app_widgets/messages.h"
 #include "font/font.h"
@@ -462,14 +463,14 @@ void AppSettingsWindow::sync() {
 void AppSettingsWindow::chooseUserLibraryDir() {
     QFileDialog::Options opt = QFileDialog::ShowDirsOnly;
     if (testMode_) opt |= QFileDialog::DontUseNativeDialog;
-    const QString dir = QFileDialog::getExistingDirectory(this, txt("ui.settings.userLibraryFolder"), {}, opt);
+    const QString dir = pickFolder(this, txt("ui.settings.userLibraryFolder"), {}, opt);
     if (dir.isEmpty()) return;
     settings_.set("library/userDirectory", QDir::toNativeSeparators(QDir::cleanPath(dir)));
 }
 
 void AppSettingsWindow::exportSettings() {
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.settings.exportSettings2"), "construe-settings.json", txt("ui.settings.construeSettingsJson"), nullptr, opt);
+    QString path = pickSaveFile(this, txt("ui.settings.exportSettings2"), "construe-settings.json", txt("ui.settings.construeSettingsJson"), nullptr, opt);
     if (path.isEmpty()) return;
     if (QFileInfo(path).suffix().isEmpty()) path += ".json";
     QSaveFile f(path);
@@ -482,7 +483,7 @@ void AppSettingsWindow::exportSettings() {
 
 void AppSettingsWindow::importSettings() {
     QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.settings.importSettings2"), {}, txt("ui.settings.construeSettingsJson"), nullptr, opt);
+    const QString path = pickOpenFile(this, txt("ui.settings.importSettings2"), {}, txt("ui.settings.construeSettingsJson"), nullptr, opt);
     if (path.isEmpty()) return;
     QFile f(path);
     const QByteArray data = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();

@@ -8,6 +8,7 @@
 
 #include "app/element_clipboard.h"
 #include "app_features/feature_tree_api.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/icons.h"
 #include "app_widgets/messages.h"
 #include "api/core.h"
@@ -108,7 +109,7 @@ void MainWindow::packIds(const std::vector<std::string>& ids, const QString& def
     const QString dir = self ? QFileInfo(QString::fromStdString(*self)).absolutePath() : QString();
     const QString name = defaultName + ".construe";
     QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.tree.packElements"), dir.isEmpty() ? name : QDir(dir).filePath(name),
+    QString path = pickSaveFile(this, txt("ui.tree.packElements"), dir.isEmpty() ? name : QDir(dir).filePath(name),
                                                 txt("ui.common.construeDocumentConstrue"), nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(".construe", Qt::CaseInsensitive)) path += ".construe";
@@ -275,7 +276,7 @@ void MainWindow::chooseReplacement(const std::string& subjectId, bool view) {
             return;
         }
         QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
-        const QString path = QFileDialog::getOpenFileName(this, txt("ui.xref.replaceWithObjectFromFile"), {}, txt("ui.common.construeDocumentConstrue"), nullptr, opt);
+        const QString path = pickOpenFile(this, txt("ui.xref.replaceWithObjectFromFile"), {}, txt("ui.common.construeDocumentConstrue"), nullptr, opt);
         if (path.isEmpty()) return;
         auto objects = api_links::Links::fileElements(path.toStdString());
         if (!objects) {

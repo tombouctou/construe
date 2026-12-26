@@ -7,6 +7,7 @@
 
 #include "app_widgets/command_menu.h"
 #include "app_features/delete_dependents.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/selection_field_api.h"
 #include "app_features/tree_node_ops.h"
 
@@ -2908,7 +2909,7 @@ ordinary:
         rule(addCommandItem(menu, "tree_exportSketch", [this, &s, id] {
                  const QFileDialog::Options opt = testMode ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
                  QString filter;
-                 QString path = QFileDialog::getSaveFileName(this, txt("ui.tree.exportSketch"), {}, txt("ui.tree.exportSketchFilter"), &filter, opt);
+                 QString path = pickSaveFile(this, txt("ui.tree.exportSketch"), {}, txt("ui.tree.exportSketchFilter"), &filter, opt);
                  if (path.isEmpty()) return;
                  const QString ext = filter.contains("svg", Qt::CaseInsensitive) ? ".svg" : ".dxf";
                  if (!path.endsWith(".dxf", Qt::CaseInsensitive) && !path.endsWith(".svg", Qt::CaseInsensitive)) path += ext;

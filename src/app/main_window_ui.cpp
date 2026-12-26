@@ -1195,6 +1195,7 @@ void MainWindow::buildMenus() {
     cmdItem(help, "actionCheckUpdates", [this] { cmdCheckUpdates(); });
 #ifdef __EMSCRIPTEN__
     help->actions().last()->setVisible(false);
+    exitAction->setVisible(false);
 #endif
     for (QAction* a : menuBar()->findChildren<QAction*>()) a->setMenuRole(QAction::NoRole);
     about->setMenuRole(QAction::AboutRole);

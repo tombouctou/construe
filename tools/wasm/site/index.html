@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only
+     Part of the WebAssembly port of construe (fork). See LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, height=device-height">
+<title>construe</title>
+<meta name="description" content="Parametric CAD in the browser: an unofficial WebAssembly build of construe.">
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #eef1f5; color: #222; font: 16px/1.5 system-ui, sans-serif }
+  #screen { width: 100%; height: 100%; display: none }
+  #start { box-sizing: border-box; height: 100%; overflow: auto; padding: 12vh 24px 24px; max-width: 36em; margin: 0 auto }
+  h1 { font-weight: 600; margin: 0 0 .5em }
+  #status { min-height: 3em; font-weight: 500 }
+  #bar { height: 4px; background: #d4dae2; overflow: hidden; border-radius: 2px }
+  #bar i { display: block; width: 30%; height: 100%; background: #2f78c4; animation: run 1.6s infinite ease-in-out }
+  @keyframes run { from { margin-left: -30% } to { margin-left: 100% } }
+  .stopped #bar { visibility: hidden }
+  footer { margin-top: 2em; font-size: 14px; color: #555 }
+  a { color: #1c5fa8 }
+  @media (prefers-color-scheme: dark) { body { background: #1d2126; color: #e4e6e9 } footer { color: #a4abb3 } a { color: #7db4ec } #bar { background: #39414a } }
+  @media (prefers-reduced-motion: reduce) { #bar i { animation: none; width: 100% } }
+</style>
+</head>
+<body>
+<main id="start">
+  <h1>construe</h1>
+  <p id="status" role="status"></p>
+  <div id="bar"><i></i></div>
+  <footer>
+    <p id="about"></p>
+    <p><a href="https://github.com/tombouctou/construe/tree/@COMMIT@" id="source"></a> · <a href="licenses/" id="licenses"></a> · AGPL-3.0</p>
+  </footer>
+</main>
+<div id="screen"></div>
+<script>
+const RU = (navigator.language || '').startsWith('ru');
+const T = RU ? {
+  loading: 'Загрузка… Первый раз скачивается около 60 МБ.',
+  browser: 'Этот браузер не подходит: программе нужен JavaScript Promise Integration. Откройте страницу в Chrome или Edge версии 137 или новее на компьютере.',
+  isolated: 'Браузер не дал странице потоки. Перезагрузите её; если не поможет, откройте без расширений.',
+  ended: 'Программа завершила работу. Перезагрузите страницу: несохранённый документ будет предложен для восстановления.',
+  failed: 'Не удалось загрузить программу: ',
+  about: 'Параметрический CAD в браузере. Это неофициальная веб-сборка программы <a href="https://github.com/vlesu/construe">construe</a> Арсения Курина. Документы остаются на вашем компьютере.',
+  source: 'Исходный код этой сборки', licenses: 'Лицензии библиотек',
+} : {
+  loading: 'Loading… The first visit downloads about 60 MB.',
+  browser: 'This browser cannot run the program: it needs JavaScript Promise Integration. Open the page in Chrome or Edge 137 or newer on a computer.',
+  isolated: 'The browser gave the page no threads. Reload it; if that does not help, open it without extensions.',
+  ended: 'The program has stopped. Reload the page: an unsaved document will be offered for recovery.',
+  failed: 'The program could not be loaded: ',
+  about: 'Parametric CAD in the browser. This is an unofficial web build of <a href="https://github.com/vlesu/construe">construe</a> by Arsenii Kurin. Your documents stay on your computer.',
+  source: 'Source code of this build', licenses: 'Licences of the libraries',
+};
+const $ = id => document.getElementById(id);
+document.documentElement.lang = RU ? 'ru' : 'en';
+$('about').innerHTML = T.about; $('source').textContent = T.source; $('licenses').textContent = T.licenses;
+const say = (text, stopped) => { $('status').textContent = text; $('start').classList.toggle('stopped', !!stopped); };
+const show = program => { $('screen').style.display = program ? 'block' : 'none'; $('start').style.display = program ? 'none' : 'block'; };
+const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
+(async () => {
+  if (!('Suspending' in WebAssembly)) return say(T.browser, true);
+  if (!crossOriginIsolated) return say(T.isolated, true);
+  say(T.loading);
+  try {
+    await script('app/@COMMIT@/construe.js');
+    await script('app/@COMMIT@/qtloader.js');
+    await qtLoad({ qt: {
+      onLoaded: () => show(true),
+      onExit: () => { window.onbeforeunload = null; show(false); say(T.ended, true); },
+      entryFunction: window.construe_entry,
+      containerElements: [$('screen')],
+    } });
+  } catch (e) { console.error(e); show(false); say(T.failed + (e && e.message || e), true); }
+})();
+</script>
+<noscript>JavaScript is needed.</noscript>
+</body>
+</html>

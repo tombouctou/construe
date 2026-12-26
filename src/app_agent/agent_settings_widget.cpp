@@ -6,6 +6,7 @@
 
 #include "app_agent/agent_host.h"
 #include "app_widgets/app_settings_api.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 #include "app_service/problem_report.h"
 
@@ -75,7 +76,7 @@ AgentSettingsWidget::AgentSettingsWidget(bool testMode, std::optional<api_net::C
     });
     connect(add, &QPushButton::clicked, this, [this] {
         const QFileDialog::Options opt = QFileDialog::ShowDirsOnly | (testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options());
-        const QString dir = QFileDialog::getExistingDirectory(this, txt("ui.agent.chooseFolder"), {}, opt);
+        const QString dir = pickFolder(this, txt("ui.agent.chooseFolder"), {}, opt);
         if (!dir.isEmpty()) addFolder(dir);
     });
     connect(revoke, &QPushButton::clicked, this, [this] {

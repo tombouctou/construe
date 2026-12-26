@@ -1,12 +1,14 @@
 # construe for WebAssembly
 
-Work in progress in this fork: the geometry kernel, the console programs and the first version of the page.
+Work in progress in this fork: the geometry kernel, the console programs and the page.
 
-- Emscripten 4.0.7 (the version Qt 6.11.3 for WebAssembly is built with), pthreads, JavaScript exceptions.
+- Emscripten 4.0.7 (the version Qt 6.11.3 for WebAssembly is built with), pthreads, WebAssembly exceptions
+  (`-fwasm-exceptions` in every library: the page needs them, see below).
   Run `python3 tools/wasm/patch_emscripten.py <emsdk>/upstream/emscripten` once: this version has a race that rarely
   hangs or crashes a threaded program; the script applies the fixes made in later versions.
 - Libraries: vcpkg with the triplet `wasm32-construe-mt` (`tools/wasm/triplets`), versions of `vcpkg.json`;
-  OpenH264 is not used, recording to MP4 is not available.
+  OpenH264 is not used, recording to MP4 is not available. The triplet turns off `OCC_CONVERT_SIGNALS` of OpenCASCADE:
+  with it the compiler writes functions that browsers refuse to load.
 - All modules are linked statically.
 
 ```
@@ -40,7 +42,7 @@ machine is a local setting, see the header of the script.
 ## The page
 
 `tools/wasm/remote/verify.sh --step app` builds it quickly, `--step page` optimised for publishing. Here, with Qt
-6.11.3 `wasm_multithread` in `CONSTRUE_QT_DIR` and a Qt of the same version for this machine in `CONSTRUE_QT_HOST_DIR`:
+6.11.3 built as below in `CONSTRUE_QT_DIR` and a Qt of the same version for this machine in `CONSTRUE_QT_HOST_DIR`:
 
 ```
 cmake --preset wasm-app
@@ -52,11 +54,31 @@ The site must send the two headers of `serve.py`, otherwise the browser gives th
 
 - The 3D view is a `QRhiWidget` in the browser (`src/app_view/gl_widget.h`).
 - There are no other processes: no restart after a fault of the kernel. Agents connect through a bridge, see below.
-- `exec()` of menus and dialogs does not work yet.
+- `exec()` of menus and dialogs works through JavaScript Promise Integration (JSPI): the browser suspends the program
+  and goes on handling events. The browser must support it (Chrome and Edge do since version 137). The published Qt is
+  built without it, so qtbase is built from source with `-feature-thread -feature-wasm-exceptions -feature-wasm-jspi`
+  (`deps_qt` in `tools/wasm/remote/deps.sh`). C++ called by a JavaScript callback directly must not wait: it goes through
+  an event handler of Qt, as in `src/app_agent/web_transport.cpp`.
+- Files: opening copies the chosen file into the page, saving and exporting download it
+  (`src/app_widgets/file_dialogs.h`); several files are downloaded as one zip.
+- Settings, recovery copies and versions are kept in the browser (IndexedDB). One tab writes them; other tabs only read.
 
-A page has a fixed number of threads (32), made before the program starts. While it waits for a long operation it handles
-no events, so a thread that is missing then never comes: `tools/wasm/page_pre.js` limits the number of cores the
+A page has a fixed number of threads (32), made before the program starts. While the main thread waits for a lock it
+handles no events, so a thread that is missing then never comes: `tools/wasm/page_pre.js` limits the number of cores the
 libraries see, and the third fix of `patch_emscripten.py` returns finished threads at once.
+
+### Publishing
+
+`verify.sh --step page` leaves the files in the `build/wasm/bin` of the other machine; copy them here. Then, with
+everything committed and pushed:
+
+```
+tools/wasm/site/pack.sh <folder with the built page> <new folder>
+cd <new folder> && vercel deploy --prod
+```
+
+`tools/wasm/site` has the start page and the headers. The site links to the source of its commit and to the licences.
+The deployment is about 180 MB, more than the free plan of Vercel takes (100 MB).
 
 ## Agents
 

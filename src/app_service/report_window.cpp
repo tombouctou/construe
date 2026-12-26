@@ -5,6 +5,7 @@
 #include "app_service/report_window.h"
 
 #include "app_widgets/confirm_why_api.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 #include "app_widgets/popup_box.h"
 #include "app_service/hang_watchdog.h"
@@ -243,7 +244,7 @@ ReportWindow::ReportWindow(app_widgets::AppSettings& settings, Hooks hooks, bool
     connect(addFile_, &QPushButton::clicked, this, [this] {
         if (!shotBlockers(false).isEmpty()) return;
         const QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-        const QString path = QFileDialog::getOpenFileName(this, txt("ui.report.addScreenshot"), {}, txt("ui.report.imagesPngJpgJpeg"), nullptr, opt);
+        const QString path = pickOpenFile(this, txt("ui.report.addScreenshot"), {}, txt("ui.report.imagesPngJpgJpeg"), nullptr, opt);
         if (path.isEmpty()) return;
         const QString name = QFileInfo(path).fileName();
         const auto f = reportImageFile(name, readFile(path));
@@ -686,7 +687,7 @@ void ReportWindow::offerZip(const QString& reason) {
     status_->setText(reason);
     const QFileDialog::Options opt = testMode_ ? (QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite) : QFileDialog::Options();
     const QDateTime now = QDateTime::currentDateTime();
-    QString path = QFileDialog::getSaveFileName(this, txt("ui.report.saveReport"), "construe-report-" + now.toString("yyyyMMdd-HHmmss") + ".zip",
+    QString path = pickSaveFile(this, txt("ui.report.saveReport"), "construe-report-" + now.toString("yyyyMMdd-HHmmss") + ".zip",
                                                 txt("ui.report.zipArchiveZip"), nullptr, opt);
     if (path.isEmpty()) return;
     if (!path.endsWith(".zip", Qt::CaseInsensitive)) path += ".zip";

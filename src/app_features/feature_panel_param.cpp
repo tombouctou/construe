@@ -7,6 +7,7 @@
 #include "app_features/widgets.h"
 #include "app_features/panel_model.h"
 #include "app_widgets/expr_input.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 #include "api_geometry/geometry.h"
 #include "api_variables/variables.h"
@@ -110,7 +111,7 @@ ParamPanel::ParamPanel(PanelModel& model, bool surface, QWidget* parent)
     row(txt("ui.param.fileUnits"), unit_, tableRows_);
     connect(load_, &QPushButton::clicked, this, [this] {
         const QFileDialog::Options opt = testMode ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-        const QString path = QFileDialog::getOpenFileName(this, txt("ui.param.loadFile"), {}, txt("ui.param.tableFiles"), nullptr, opt);
+        const QString path = pickOpenFile(this, txt("ui.param.loadFile"), {}, txt("ui.param.tableFiles"), nullptr, opt);
         if (!path.isEmpty()) loadTable(path);
     });
     connect(reload_, &QPushButton::clicked, this, [this] {

@@ -7,6 +7,7 @@
 #include "api/core.h"
 #include "api_sketch/sketch.h"
 #include "app_sketch/sketch_editor.h"
+#include "app_widgets/file_dialogs.h"
 #include "app_widgets/messages.h"
 #include "base_geom/constants.h"
 
@@ -110,7 +111,7 @@ VectorImportPanel::VectorImportPanel(api::Session& session, SketchEditor& editor
 
 void VectorImportPanel::chooseFile() {
     QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString p = QFileDialog::getOpenFileName(this, txt("ui.vectorImport.title"), QString(), txt("ui.vectorImport.fileFilter"), nullptr, opt);
+    const QString p = pickOpenFile(this, txt("ui.vectorImport.title"), QString(), txt("ui.vectorImport.fileFilter"), nullptr, opt);
     if (!p.isEmpty()) setFile(p);
 }
 

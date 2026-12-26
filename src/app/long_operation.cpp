@@ -51,6 +51,25 @@ std::atomic<bool> g_release{false};
 
 }
 
+#ifdef __EMSCRIPTEN__
+InputHold::InputHold() { qApp->installEventFilter(this); }
+
+bool InputHold::eventFilter(QObject*, QEvent* e) {
+    switch (e->type()) {
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonRelease:
+        case QEvent::MouseButtonDblClick:
+        case QEvent::Wheel:
+        case QEvent::KeyPress:
+        case QEvent::KeyRelease:
+        case QEvent::Shortcut:
+        case QEvent::ShortcutOverride:
+        case QEvent::ContextMenu: return true;
+        default: return false;
+    }
+}
+#endif
+
 void LongOperation::setHoldForTest(bool hold) {
     g_hold = hold;
     g_release = false;
@@ -71,13 +90,8 @@ bool LongOperation::run(QWidget* parent, const QString& title, const std::functi
     {
         QElapsedTimer t;
         t.start();
-#ifdef __EMSCRIPTEN__
-        // A page cannot wait in a dialog: it stands still until the work is done.
-        const auto waitHere = [] { return true; };
-#else
-        const auto waitHere = [&t] { return t.elapsed() < LONG_OP_SHOW_DELAY_MS; };
-#endif
-        while (!*done && waitHere()) {
+        const InputHold hold;
+        while (!*done && t.elapsed() < LONG_OP_SHOW_DELAY_MS) {
             QApplication::processEvents(QEventLoop::ExcludeUserInputEvents, LONG_OP_POLL_MS);
             if (!*done) std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
