@@ -7,6 +7,7 @@
 #include "base_error/error.h"
 #include "io_mesh/io_mesh_export.h"
 
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,6 +16,9 @@ namespace construe::exchange {
 
 CONSTRUE_IO_MESH_API std::string zipStored(const std::vector<std::pair<std::string, std::string>>& parts);
 CONSTRUE_IO_MESH_API Result<std::vector<std::pair<std::string, std::string>>> unzip(const std::string& bytes);
+// Only the entries whose name `want` accepts: the others are not unpacked.
+CONSTRUE_IO_MESH_API Result<std::vector<std::pair<std::string, std::string>>> unzip(const std::string& bytes,
+                                                                                    const std::function<bool(const std::string&)>& want);
 CONSTRUE_IO_MESH_API Result<std::string> inflateRaw(const std::string& data);
 
 }

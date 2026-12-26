@@ -290,7 +290,9 @@ Result<std::string> inflateRaw(const std::string& data) {
     return out;
 }
 
-Result<std::vector<std::pair<std::string, std::string>>> unzip(const std::string& b) {
+Result<std::vector<std::pair<std::string, std::string>>> unzip(const std::string& b) { return unzip(b, nullptr); }
+
+Result<std::vector<std::pair<std::string, std::string>>> unzip(const std::string& b, const std::function<bool(const std::string&)>& want) {
     if (b.size() < 22) return formatError("zip");
     size_t eocd = std::string::npos;
     for (size_t i = b.size() - 22 + 1; i-- > 0 && b.size() - i <= 22 + 65535;)
@@ -310,6 +312,7 @@ Result<std::vector<std::pair<std::string, std::string>>> unzip(const std::string
         if (p + 46 + nlen > b.size()) return formatError("zip");
         const std::string name = b.substr(p + 46, nlen);
         p += 46 + nlen + xlen + clen;
+        if (want && !want(name)) continue;
         if (size_t(local) + 30 > b.size() || get32(b, local) != 0x04034B50u) return formatError("zip");
         const size_t data = size_t(local) + 30 + get16(b, local + 26) + get16(b, local + 28);
         if (data + csize > b.size()) return formatError("zip");

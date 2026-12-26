@@ -15,8 +15,13 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QLabel>
 #include <QMenu>
+#include <QPlainTextEdit>
 #include <QStatusBar>
+#include <QVBoxLayout>
 
 namespace construe::app {
 
@@ -55,6 +60,11 @@ bool MainWindow::enableAgents() {
 void MainWindow::connectHarness(int harness) {
     if (!enableAgents()) return;
     const app_agent::Harness h = app_agent::Harness(harness);
+#ifdef __EMSCRIPTEN__
+    showAgentCommand(h == app_agent::Harness::ClaudeDesktop ? "ui.agent.pageSettings" : "ui.agent.pageCommand",
+                     QString::fromStdString(app_agent::harnessName(h)), QString::fromStdString(app_agent::pageConnectText(h)));
+    return;
+#endif
     const QString program = QApplication::applicationFilePath();
     const app_agent::HarnessWrite w = app_agent::writeHarnessConfig(h, program.toStdString());
     const QString path = QString::fromStdString(w.path);
@@ -103,8 +113,34 @@ void MainWindow::refreshHarnessSettings() {
     if (!r.rewritten.empty()) rememberBridgeCommand(program);
 }
 
+#ifdef __EMSCRIPTEN__
+void MainWindow::showAgentCommand(const char* message, const QString& harness, const QString& command) {
+    QApplication::clipboard()->setText(command);
+    auto* dlg = new QDialog(this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->setObjectName("agentCommandDialog");
+    dlg->setWindowTitle(txt("ui.agent.menu"));
+    auto* v = new QVBoxLayout(dlg);
+    auto* label = new QLabel(text(message, {{"harness", harness}}), dlg);
+    label->setWordWrap(true);
+    v->addWidget(label);
+    auto* field = new QPlainTextEdit(command, dlg);
+    field->setReadOnly(true);
+    field->setMinimumSize(560, 130);
+    v->addWidget(field);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, dlg);
+    connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::reject);
+    v->addWidget(buttons);
+    dlg->show();  // not modal: the window with the rights of the agent opens when the agent connects
+}
+#endif
+
 void MainWindow::copyAgentSettings() {
     if (!enableAgents()) return;
+#ifdef __EMSCRIPTEN__
+    showAgentCommand("ui.agent.pageCommand", QString("MCP"), QString::fromStdString(app_agent::pageBridgeCommand()));
+    return;
+#endif
     QApplication::clipboard()->setText(QString::fromStdString(app_agent::connectionSettingsText(
         QApplication::applicationFilePath().toStdString(), txt("ui.agent.copyCommand"), txt("ui.agent.copyServer"))));
     showToast(txt("ui.agent.copied"));

@@ -73,6 +73,7 @@ endif()
 include(cmake/ModuleStore.cmake)
 add_subdirectory(src)
 if(EMSCRIPTEN)
+  add_subdirectory(tools/wasm/bridge)
   add_subdirectory(tools/wasm/check)
 endif()
 

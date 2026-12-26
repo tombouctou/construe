@@ -10,6 +10,7 @@
 #include "io_mesh/exchange_report.h"
 #include "api_reconstruct/reconstruction.h"
 #include "app/main_window.h"
+#include "app/step_archive.h"
 #include "app_widgets/panel_message_api.h"
 #include "app_widgets/session_log_api.h"
 #include "app_library/library_api.h"
@@ -21,12 +22,78 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QInputDialog>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QTemporaryDir>
 
 #include <algorithm>
 
 namespace construe::app {
+
+void MainWindow::pickImportFile(const QString& title, const QString& filter, const std::function<void(const QString&)>& picked) {
+#ifdef __EMSCRIPTEN__
+    // The page gets the content of the file, not its path: the kernel reads a copy in the file system of the page.
+    (void)title;
+    QFileDialog::getOpenFileContent(filter, [this, picked](const QString& name, const QByteArray& content) {
+        if (name.isEmpty() || mode_ != Mode::Part) return;
+        auto dir = std::make_unique<QTemporaryDir>();
+        const QString path = dir->filePath(QFileInfo(name).fileName());
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly) || f.write(content) != content.size()) {
+            const QString why = dir->isValid() ? f.errorString() : dir->errorString();
+            feedback_->fail(Error("IO_WRITE").with("detail", (path + ": " + why).toStdString()).with("file", name.toStdString()));
+            return;
+        }
+        f.close();
+        importUpload_ = std::move(dir);
+        picked(path);
+    }, this);
+#else
+    QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
+    const QString path = QFileDialog::getOpenFileName(this, title, QString(), filter, nullptr, opt);
+    if (!path.isEmpty()) picked(path);
+#endif
+}
+
+void MainWindow::beginStepImport(const QString& path) {
+    if (!isZipPath(path)) return beginImport(path, false);
+    const QString archive = QFileInfo(path).fileName();
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) {
+        feedback_->fail(Error("IO_READ").with("detail", f.errorString().toStdString()).with("file", path.toStdString()));
+        return;
+    }
+    auto opened = openStepArchive(f.readAll(), archive);
+    if (!opened) {
+        feedback_->fail(opened.error());
+        return;
+    }
+    const std::shared_ptr<StepArchive> a = *opened;
+    auto start = [this, a](const QString& name) {
+        if (mode_ != Mode::Part) return;
+        for (const auto& file : a->files)
+            if (file.name == name) {
+                importArchive_ = a;
+                beginImport(file.path, false);
+                return;
+            }
+    };
+    if (a->files.size() == 1) return start(a->files.front().name);
+    QStringList names;
+    for (const auto& file : a->files) names << file.name;
+    auto* dlg = new QInputDialog(this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->setObjectName("stepArchiveDialog");
+    dlg->setWindowModality(Qt::WindowModal);
+    dlg->setWindowTitle(txt("ui.main.importStep"));
+    dlg->setLabelText(text("ui.importArchive.choose", {{"file", archive}, {"count", QString::number(names.size())}}));
+    dlg->setOption(QInputDialog::UseListViewForComboBoxItems);
+    dlg->setComboBoxItems(names);
+    dlg->setTextValue(names.front());
+    connect(dlg, &QInputDialog::textValueSelected, this, start);
+    dlg->open();
+}
 
 void MainWindow::beginImport(const QString& path, bool mesh) {
     importPath_ = path;

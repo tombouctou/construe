@@ -77,6 +77,8 @@ add_library(construe_app_lib STATIC
   startup_guard.h
   status_text.cpp
   status_text.h
+  step_archive.cpp
+  step_archive.h
   toast_host.cpp
   toast_host.h
   toasts.h

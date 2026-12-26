@@ -849,26 +849,17 @@ void MainWindow::cmdExportStep(const std::string& csys) {
 
 void MainWindow::cmdImportStep() {
     if (mode_ != Mode::Part) return;
-    QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.main.importStep"), QString(), "STEP (*.step *.stp)", nullptr, opt);
-    if (path.isEmpty()) return;
-    beginImport(path, false);
+    pickImportFile(txt("ui.main.importStep"), txt("ui.main.stepFiles"), [this](const QString& path) { beginStepImport(path); });
 }
 
 void MainWindow::cmdImportIges() {
     if (mode_ != Mode::Part) return;
-    QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.main.importIges"), QString(), "IGES (*.igs *.iges)", nullptr, opt);
-    if (path.isEmpty()) return;
-    beginImport(path, false);
+    pickImportFile(txt("ui.main.importIges"), "IGES (*.igs *.iges)", [this](const QString& path) { beginImport(path, false); });
 }
 
 void MainWindow::cmdImportMesh() {
     if (mode_ != Mode::Part) return;
-    QFileDialog::Options opt = testMode_ ? QFileDialog::DontUseNativeDialog : QFileDialog::Options();
-    const QString path = QFileDialog::getOpenFileName(this, txt("ui.main.importMesh"), QString(), txt("ui.main.meshesStl3mfStlStl"), nullptr, opt);
-    if (path.isEmpty()) return;
-    beginImport(path, true);
+    pickImportFile(txt("ui.main.importMesh"), txt("ui.main.meshesStl3mfStlStl"), [this](const QString& path) { beginImport(path, true); });
 }
 
 void MainWindow::cmdReconstruct() {

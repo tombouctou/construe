@@ -51,5 +51,20 @@ python3 tools/wasm/serve.py
 The site must send the two headers of `serve.py`, otherwise the browser gives the page no threads.
 
 - The 3D view is a `QRhiWidget` in the browser (`src/app_view/gl_widget.h`).
-- There are no other processes and no local server: no MCP bridge, no restart after a fault of the kernel.
+- There are no other processes: no restart after a fault of the kernel. Agents connect through a bridge, see below.
 - `exec()` of menus and dialogs does not work yet.
+
+A page has a fixed number of threads (32), made before the program starts. While it waits for a long operation it handles
+no events, so a thread that is missing then never comes: `tools/wasm/page_pre.js` limits the number of cores the
+libraries see, and the third fix of `patch_emscripten.py` returns finished threads at once.
+
+## Agents
+
+A page cannot listen for connections, so an MCP client reaches it through a small program, `tools/wasm/bridge`:
+
+    Claude Code <- stdio -> construe-bridge (Node) <- WebSocket, 127.0.0.1:47610-47617 -> the page
+
+File > Agents > Connect to Claude Code shows the command that runs it: `npx` takes `construe-bridge-1.tgz` from the folder
+of the page, so the archive must be published next to it (`verify.sh --step app` and `--step page` make it). The bridge
+lets in only a page of the site named in `--origin`, and the page takes commands only from a program that knows its
+`--key`. The key is made in the browser and stays there and in the settings of the client.

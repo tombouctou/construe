@@ -3,6 +3,7 @@
 // Part of construe. Use, copying and modification only under the GNU AGPL v3; see LICENSE.
 
 #include "app_agent/api_server.h"
+#include "app_agent/web_transport.h"
 
 #include "api/core.h"
 #include "api_net/server.h"
@@ -26,6 +27,13 @@
 namespace construe::app {
 
 namespace {
+std::string serverKey() {
+#ifdef __EMSCRIPTEN__
+    return webAgentKey();
+#else
+    return api_net::Server::newKey();
+#endif
+}
 constexpr int POLL_MS = 50;
 constexpr size_t AGENT_COMMAND_PARSE_LIMIT = size_t(1) << 20;
 
@@ -101,24 +109,50 @@ private:
 }
 
 ApiServer::ApiServer(api::Session& session, QObject* parent)
-    : QObject(parent), proto_(std::make_unique<api_net::Server>(session, api_net::Server::newKey())) {
+    : QObject(parent), proto_(std::make_unique<api_net::Server>(session, serverKey())) {
     proto_->setBlockLimit(api_net::UI_BLOCK_LIMIT_MS);
 }
 
 ApiServer::ApiServer(api_net::Host& host, QObject* parent)
-    : QObject(parent), proto_(std::make_unique<api_net::Server>(host, api_net::Server::newKey())) {
+    : QObject(parent), proto_(std::make_unique<api_net::Server>(host, serverKey())) {
     proto_->setBlockLimit(api_net::UI_BLOCK_LIMIT_MS);
 }
 
 ApiServer::~ApiServer() {
     for (auto it = lastCommands().begin(); it != lastCommands().end();) it = it->first.first == this ? lastCommands().erase(it) : std::next(it);
+#ifdef __EMSCRIPTEN__
+    stopWebTransport();
+#else
     for (auto& [id, s] : sockets_) {
         s->disconnect(this);
         s->abort();
     }
+#endif
     if (!file_.isEmpty()) QFile::remove(file_);
 }
 
+#ifdef __EMSCRIPTEN__
+bool ApiServer::start(const QString&, QString*) {
+    startWebTransport([this] { takeFromPage(); poll(); });
+    timer_ = new QTimer(this);
+    connect(timer_, &QTimer::timeout, this, [this] { takeFromPage(); poll(); });
+    timer_->start(POLL_MS);
+    return true;
+}
+
+void ApiServer::takeFromPage() {
+    while (auto e = nextWebEvent()) {
+        if (e->kind == WebEvent::Kind::Opened) {
+            write(proto_->connect(e->connection));
+        } else if (e->kind == WebEvent::Kind::Closed) {
+            proto_->disconnect(e->connection);
+            lastCommands().erase({this, e->connection});
+        } else {
+            receive(e->connection, e->line);
+        }
+    }
+}
+#else
 bool ApiServer::start(const QString& dir, QString* error) {
     server_ = new QTcpServer(this);
     if (!server_->listen(QHostAddress::LocalHost, 0)) {
@@ -141,6 +175,7 @@ bool ApiServer::start(const QString& dir, QString* error) {
     timer_->start(POLL_MS);
     return true;
 }
+#endif
 
 void ApiServer::sync() { write(proto_->sync()); }
 
@@ -184,6 +219,7 @@ bool ApiServer::undoAgent(const std::string& document) {
     return ok;
 }
 
+#ifndef __EMSCRIPTEN__
 void ApiServer::accept() {
     while (QTcpSocket* s = server_->nextPendingConnection()) {
         const int id = ++next_;
@@ -218,25 +254,36 @@ void ApiServer::read(QTcpSocket* socket) {
         }
         const std::string line = buf.left(nl).toStdString();
         buf.remove(0, nl + 1);
-        std::vector<api_net::Outgoing> out;
-        {
-            const auto command = commandOf(proto_->clients(), id, line);
-            const AgentCommandScope scope(command);
-            if (const TestHold& hold = testHold(); hold.ms > 0 && command && command->command.toStdString() == hold.method)
-                std::this_thread::sleep_for(std::chrono::milliseconds(hold.ms));
-            const Revisions before = command ? revisionsOf(*proto_) : Revisions{};
-            out = proto_->receive(id, line);
-            if (command) {
-                lastCommands()[{this, id}] = *command;
-                noteChangedBy(*proto_, before, *command);
-            }
-        }
-        write(out);
+        receive(id, line);
         if (!sockets_.count(id)) return;
     }
 }
+#endif
+
+void ApiServer::receive(int id, const std::string& line) {
+    std::vector<api_net::Outgoing> out;
+    {
+        const auto command = commandOf(proto_->clients(), id, line);
+        const AgentCommandScope scope(command);
+        if (const TestHold& hold = testHold(); hold.ms > 0 && command && command->command.toStdString() == hold.method)
+            std::this_thread::sleep_for(std::chrono::milliseconds(hold.ms));
+        const Revisions before = command ? revisionsOf(*proto_) : Revisions{};
+        out = proto_->receive(id, line);
+        if (command) {
+            lastCommands()[{this, id}] = *command;
+            noteChangedBy(*proto_, before, *command);
+        }
+    }
+    write(out);
+}
 
 void ApiServer::write(const std::vector<api_net::Outgoing>& out) {
+#ifdef __EMSCRIPTEN__
+    for (const auto& o : out) {
+        if (!o.line.empty()) sendToWeb(o.connection, o.line);
+        if (o.close) closeWeb(o.connection);
+    }
+#else
     for (const auto& o : out) {
         auto it = sockets_.find(o.connection);
         if (it == sockets_.end()) continue;
@@ -247,6 +294,7 @@ void ApiServer::write(const std::vector<api_net::Outgoing>& out) {
         }
         if (o.close) it->second->disconnectFromHost();
     }
+#endif
 }
 
 }

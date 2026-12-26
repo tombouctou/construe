@@ -71,7 +71,13 @@ bool LongOperation::run(QWidget* parent, const QString& title, const std::functi
     {
         QElapsedTimer t;
         t.start();
-        while (!*done && t.elapsed() < LONG_OP_SHOW_DELAY_MS) {
+#ifdef __EMSCRIPTEN__
+        // A page cannot wait in a dialog: it stands still until the work is done.
+        const auto waitHere = [] { return true; };
+#else
+        const auto waitHere = [&t] { return t.elapsed() < LONG_OP_SHOW_DELAY_MS; };
+#endif
+        while (!*done && waitHere()) {
             QApplication::processEvents(QEventLoop::ExcludeUserInputEvents, LONG_OP_POLL_MS);
             if (!*done) std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }

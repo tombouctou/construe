@@ -119,6 +119,10 @@ int toastDurationMs(ToastKind kind) {
 }
 
 QString toastIcon(ToastKind kind) {
+#ifdef __EMSCRIPTEN__
+    // The fonts of the page do not have the signs below.
+    return kind == ToastKind::Info ? QString("i") : kind == ToastKind::Warning ? QString("!") : QString(QChar(0x00D7));
+#endif
     switch (kind) {
         case ToastKind::Info: return QString(QChar(0x24D8));
         case ToastKind::Warning: return QString(QChar(0x26A0));

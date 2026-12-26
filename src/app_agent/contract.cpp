@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Arsenii Kurin — https://github.com/vlesu/construe
 // Part of construe. Use, copying and modification only under the GNU AGPL v3; see LICENSE.
 
+#include "base_json/json.h"
+#include "app_agent/web_transport.h"
 #include "app_agent/access.h"
 #include "app_agent/harness.h"
 #include "app_agent/modes.h"
@@ -84,6 +86,27 @@ std::vector<std::string> utf8List(const QStringList& l) {
 std::unique_ptr<WindowDocument> createWindowDocument(QWidget* window, app::View* view, std::function<api::Session&()> session) {
     return std::make_unique<WindowDocumentImpl>(window, view, std::move(session));
 }
+
+#ifdef __EMSCRIPTEN__
+namespace {
+constexpr const char* BRIDGE_FILE = "construe-bridge-1.tgz";  // a new number for every change: npx keeps what it has fetched
+}
+
+std::string pageBridgeCommand() {
+    return "npx -y " + app::webPageFolder() + "/" + BRIDGE_FILE + " --origin " + app::webPageOrigin() + " --key " + app::webAgentKey();
+}
+
+std::string pageConnectText(Harness h) {
+    switch (h) {
+    case Harness::ClaudeCode: return "claude mcp add --scope user construe -- " + pageBridgeCommand();
+    case Harness::Codex: return "codex mcp add construe -- " + pageBridgeCommand();
+    case Harness::ClaudeDesktop: break;
+    }
+    const Json server = {{"command", "npx"},
+                         {"args", {"-y", app::webPageFolder() + "/" + BRIDGE_FILE, "--origin", app::webPageOrigin(), "--key", app::webAgentKey()}}};
+    return Json{{"mcpServers", {{"construe", server}}}}.dump(2);
+}
+#endif
 
 void setTestMode(bool testMode) { access().setTestMode(testMode); }
 

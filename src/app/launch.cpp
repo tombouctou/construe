@@ -21,7 +21,12 @@
 #include <QApplication>
 #include <QFileInfo>
 #include <QLocale>
+#include <QMenu>
+#include <QMouseEvent>
+#include <QScreen>
+#include <QStyleOptionToolButton>
 #include <QTimer>
+#include <QToolButton>
 
 #include <cstdio>
 #include <memory>
@@ -30,6 +35,50 @@
 namespace construe::app {
 
 namespace {
+
+#ifdef __EMSCRIPTEN__
+// What Qt does differently in a page:
+// - QToolButton opens its menu with exec(), which a page cannot do: the menu is shown without waiting for it;
+// - a window that is not a dialog opens with its corner in the middle of the page: it is moved to where all of it is seen.
+class PageEvents : public QObject {
+public:
+    using QObject::QObject;
+    static void keepInside(QWidget* w) {
+        const QScreen* s = w->screen();
+        if (!s || !w->isVisible() || w->isMaximized() || w->isFullScreen()) return;
+        const QRect page = s->availableGeometry(), frame = w->frameGeometry();
+        if (page.contains(frame)) return;
+        w->move(page.left() + qMax(0, (page.width() - frame.width()) / 2), page.top() + qMax(0, (page.height() - frame.height()) / 2));
+    }
+    bool eventFilter(QObject* o, QEvent* e) override {
+        if (e->type() == QEvent::Show && o->isWidgetType()) {
+            auto* w = static_cast<QWidget*>(o);
+            if (w->isWindow() && (w->windowType() == Qt::Window || w->windowType() == Qt::Dialog || w->windowType() == Qt::Tool))
+                QTimer::singleShot(0, w, [w] { keepInside(w); });
+            return false;
+        }
+        if (e->type() != QEvent::MouseButtonPress && e->type() != QEvent::MouseButtonDblClick) return false;
+        auto* b = qobject_cast<QToolButton*>(o);
+        if (!b || !b->isEnabled() || static_cast<QMouseEvent*>(e)->button() != Qt::LeftButton) return false;
+        QMenu* menu = b->menu() ? b->menu() : b->defaultAction() ? b->defaultAction()->menu() : nullptr;
+        if (!menu || b->popupMode() == QToolButton::DelayedPopup) return false;
+        if (b->popupMode() == QToolButton::MenuButtonPopup) {
+            QStyleOptionToolButton opt;
+            opt.initFrom(b);
+            opt.toolButtonStyle = b->toolButtonStyle();
+            opt.features = QStyleOptionToolButton::MenuButtonPopup | QStyleOptionToolButton::HasMenu;
+            opt.subControls = QStyle::SC_ToolButton | QStyle::SC_ToolButtonMenu;
+            const QRect arrow = b->style()->subControlRect(QStyle::CC_ToolButton, &opt, QStyle::SC_ToolButtonMenu, b);
+            if (!arrow.contains(static_cast<QMouseEvent*>(e)->position().toPoint())) return false;
+        }
+        const QSize size = menu->sizeHint();
+        QPoint at = b->mapToGlobal(QPoint(0, b->height()));
+        if (const QScreen* s = b->screen()) at.setX(qMax(s->geometry().left(), qMin(at.x(), s->geometry().right() - size.width())));
+        menu->popup(at);
+        return true;
+    }
+};
+#endif
 
 int run(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
@@ -61,6 +110,7 @@ int run(int argc, char** argv) {
     // The browser runs the events after main() has returned: these live as long as the page.
     static int appArgc = argc;
     QApplication& app = *new QApplication(appArgc, argv);
+    app.installEventFilter(new PageEvents(&app));
 #else
     QApplication app(argc, argv);
 #endif
@@ -121,7 +171,11 @@ int run(int argc, char** argv) {
 }
 
 int launch(int argc, char** argv) {
+#ifndef __EMSCRIPTEN__
+    // In a page flock() always succeeds, so the sweep takes the folder of this session for an abandoned one and removes
+    // it. The files of a page are its own and go away with it: /tmp is enough.
     beginProcessTemp("construe-session", "construe-session", true);
+#endif
     const BuildStamp& b = buildStamp();
     app_service::setBuildInfo({b.number, b.commit, b.updateOs, b.packageFormat});
     app_agent::setBuildInfo({b.number, b.commit});

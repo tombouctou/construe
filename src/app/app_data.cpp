@@ -129,7 +129,7 @@ OpenKind openKindOf(const QString& path) {
     const QString ext = QFileInfo(path).suffix().toLower();
     if (ext == "construe") return OpenKind::Document;
     if (ext == "fcstd") return OpenKind::Fcstd;
-    if (ext == "step" || ext == "stp" || ext == "igs" || ext == "iges") return OpenKind::ImportSolid;
+    if (ext == "step" || ext == "stp" || ext == "zip" || ext == "igs" || ext == "iges") return OpenKind::ImportSolid;
     if (ext == "stl" || ext == "3mf" || ext == "obj") return OpenKind::ImportMesh;
     return OpenKind::Unknown;
 }

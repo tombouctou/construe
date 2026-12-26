@@ -46,6 +46,8 @@ construe_add_module(app_agent SHARED
     program_hooks.h
     render.h
     settings.h
+    web_transport.cpp
+    web_transport.h
   DEPS
     construe::api_net
     construe::app_view

@@ -17,6 +17,12 @@ CONSTRUE_APP_AGENT_API std::string harnessName(Harness h);
 CONSTRUE_APP_AGENT_API std::string harnessConfigPath(Harness h);
 CONSTRUE_APP_AGENT_API std::string harnessPermissionPath(Harness h);
 
+#ifdef __EMSCRIPTEN__
+// A page cannot write the settings of an agent program: the user runs this command, or adds this text, once.
+CONSTRUE_APP_AGENT_API std::string pageConnectText(Harness h);
+CONSTRUE_APP_AGENT_API std::string pageBridgeCommand();
+#endif
+
 struct HarnessWrite {
     bool ok = false;
     std::string path;

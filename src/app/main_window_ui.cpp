@@ -623,8 +623,10 @@ void MainWindow::buildUi() {
         checkRecovery();
         checkCrashReport();
     });
+#ifndef __EMSCRIPTEN__  // a page is always the published version
     if (!testMode_ || app_service::updateUrlOverridden())
         QTimer::singleShot(app_service::updateStartDelayMs(), this, [this] { autoCheckUpdates(); });
+#endif
 
     exitIsolation_ = new QToolButton(view_);
     exitIsolation_->setObjectName("exitIsolation");
@@ -1191,6 +1193,9 @@ void MainWindow::buildMenus() {
     cmdItem(help, "actionHotkeys", [this] { helpWindow_->open("hotkeys"); });
     cmdItem(help, "actionReportProblem", [this] { reportWindow_->openManual(dataDir_.toStdString()); });
     cmdItem(help, "actionCheckUpdates", [this] { cmdCheckUpdates(); });
+#ifdef __EMSCRIPTEN__
+    help->actions().last()->setVisible(false);
+#endif
     for (QAction* a : menuBar()->findChildren<QAction*>()) a->setMenuRole(QAction::NoRole);
     about->setMenuRole(QAction::AboutRole);
     appSettings->setMenuRole(QAction::PreferencesRole);

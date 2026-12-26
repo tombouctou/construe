@@ -292,7 +292,9 @@ MainWindow::MainWindow(bool testMode, QWidget* parent) : MainWindowAccess(parent
         if (w && w->reportWindow_) w->reportWindow_->openManual(w->dataDir_.toStdString());
     });
     if (appSettings_->record("agents/enabled") == "1" && !app_agent::serverRunning()) {
+#ifndef __EMSCRIPTEN__
         refreshHarnessSettings();
+#endif
         startApiServer(storageLayout().dataDir);
     }
     onDocumentChanged();
@@ -1486,7 +1488,8 @@ void MainWindow::requestOpen(const QString& path, bool ask) {
         case OpenKind::ImportSolid:
         case OpenKind::ImportMesh:
             if (mode_ != Mode::Part) return;
-            beginImport(path, openKindOf(path) == OpenKind::ImportMesh);
+            if (openKindOf(path) == OpenKind::ImportMesh) beginImport(path, true);
+            else beginStepImport(path);
             return;
         case OpenKind::Document:
         case OpenKind::Fcstd:

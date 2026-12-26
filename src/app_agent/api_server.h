@@ -49,16 +49,23 @@ public:
     bool undoAgent(const std::string& document);
 
 private:
+    void receive(int id, const std::string& line);
+#ifdef __EMSCRIPTEN__
+    void takeFromPage();
+#else
     void accept();
     void read(QTcpSocket* socket);
+#endif
     void write(const std::vector<api_net::Outgoing>& out);
     void poll();
 
     std::unique_ptr<api_net::Server> proto_;
+#ifndef __EMSCRIPTEN__
     QTcpServer* server_ = nullptr;
-    QTimer* timer_ = nullptr;
     std::map<int, QTcpSocket*> sockets_;
     std::map<QTcpSocket*, QByteArray> buffers_;
+#endif
+    QTimer* timer_ = nullptr;
     QString file_;
     int next_ = 0;
 };

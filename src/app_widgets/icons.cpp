@@ -1737,7 +1737,12 @@ QIcon featureIcon(const std::string& type, const std::string& mode, FeatureIconL
             f.setBold(true);
             p.setFont(f);
             p.setPen(c);
-            p.drawText(r, Qt::AlignCenter, QString::fromUtf8(look == FeatureIconLook::Warning ? "⚠" : "ⓧ"));
+#ifdef __EMSCRIPTEN__
+            const char* const sign = look == FeatureIconLook::Warning ? "!" : "×";
+#else
+            const char* const sign = look == FeatureIconLook::Warning ? "⚠" : "ⓧ";
+#endif
+            p.drawText(r, Qt::AlignCenter, QString::fromUtf8(sign));
         }
         out.addPixmap(QPixmap::fromImage(img));
     }

@@ -27,16 +27,18 @@ build() {
   fi
   cmake --preset "${preset:-wasm-emscripten}" -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" "$@" >"$out/configure.log" 2>&1 || { tail -20 "$out/configure.log"; return 1; }
 }
-make() { # <target>
-  cmake --build --preset wasm --target "$1" -- -k 0 -j "$JOBS" >"$out/build.log" 2>&1 && return
+make() { # <target>...
+  cmake --build --preset wasm --target "$@" -- -k 0 -j "$JOBS" >"$out/build.log" 2>&1 && return
   grep -E "error:|undefined symbol|FAILED:" "$out/build.log" | cut -c1-260 | sort | uniq -c | sort -rn | head -40
   return 1
 }
 
+pack_bridge() { bash tools/wasm/bridge/pack.sh build/wasm/bin; }
+
 step_build() { build && make construe_wasm_check; }
 step_all() { build && make all; }
-step_app() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS="--profiling-funcs -O1" && make construe; }
-step_page() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS= && make construe; }
+step_app() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS="--profiling-funcs -O1" && make construe construe_bridge_core && pack_bridge; }
+step_page() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS= && make construe construe_bridge_core && pack_bridge; }
 step_kernel() {
   local rc=0
   timeout 900 "$node" $check kernel >"$out/kernel.txt" 2>&1 || rc=1

@@ -1,0 +1,11 @@
+{
+  "name": "construe-bridge",
+  "version": "0.1.0",
+  "description": "Connects an MCP client, such as Claude Code, with construe open in a browser",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": "construe-bridge.mjs",
+  "engines": { "node": ">=20" },
+  "files": ["construe-bridge.mjs", "construe_bridge_core.mjs", "websocket.mjs"],
+  "repository": "github:tombouctou/construe"
+}
