@@ -67,7 +67,7 @@ const script = src => new Promise((ok, no) => { const s = document.createElement
   try {
     await script('app/@COMMIT@/construe.js');
     await script('app/@COMMIT@/qtloader.js');
-    await qtLoad({ qt: {
+    await qtLoad({ locateFile: name => 'app/@COMMIT@/' + name, qt: {
       onLoaded: () => show(true),
       onExit: () => { window.onbeforeunload = null; show(false); say(T.ended, true); },
       entryFunction: window.construe_entry,
