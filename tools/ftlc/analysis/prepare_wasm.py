@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""prepare_wasm.py <prepared folder> <program.rsp> <new folder>: the prepared sources again for wasm32-wasi, without threads and signals."""
+"""prepare_wasm.py <prepared folder> <program.rsp> <new folder> [linux]: the prepared sources again for wasm32-wasi, without threads and signals.
+
+With "linux" only the edit both targets need with FTLC 0.5.1."""
 import re
 import shutil
 import sys
@@ -23,6 +25,18 @@ def sub(name, a, b):
     write(where[name], s.replace(a, b))
 
 
+# FTLC 0.5.1 loses the macros of Standard_Assert.hxx in a program of this size (not in small ones; cause not found).
+p = new / "include/opencascade/NCollection_IndexedIterator.hxx"
+write(p, re.sub(r"Standard_STATIC_ASSERT\(\s*\((.*?::value)\)\);", r"static_assert(\1);", read(p), flags=re.S))
+sub("Adaptor3d_CurveOnSurface.cxx", "#include <Standard_Assert.hxx>", """#include <Standard_Assert.hxx>
+#include <Standard_ProgramError.hxx>
+#undef Standard_ASSERT_RAISE
+#define Standard_ASSERT_RAISE(e, d) if (!(e)) throw Standard_ProgramError(d)""")
+linux = sys.argv[4:] == ["linux"]
+if linux:
+    text = Path(rsp).read_text().replace(str(old) + "/", str(new) + "/").replace(str(old.parents[1]) + "/src", str(root / "src"))
+    write(new / "program.rsp", text)
+    sys.exit(print("prepared for Linux", new))
 for n in ("OSD_Process.cxx", "OSD_Path.cxx", "Message_PrinterOStream.cxx", "OSD_Chronometer.cxx", "Font_FontMgr.cxx", "STEPConstruct_AP203Context.cxx"):
     if n in where:
         sub(n, "defined(__EMSCRIPTEN__)", "(defined(__EMSCRIPTEN__) || defined(__wasi__))")
