@@ -44,14 +44,14 @@ std::string executableDirectory() {
     if (_NSGetExecutablePath(buf.data(), &size) != 0) return {};
     const fs::path exe = fs::weakly_canonical(fs::u8path(buf.data()), ec);
     if (ec) return {};
-#elif defined(__EMSCRIPTEN__)
+#elif defined(__EMSCRIPTEN__) || defined(__wasi__)
     if (fs::is_directory("/assets", ec)) return "/";
     return {};
 #else
     const fs::path exe = fs::read_symlink("/proc/self/exe", ec);
     if (ec) return {};
 #endif
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(__wasi__)
     return u8str(exe.parent_path());
 #endif
 }

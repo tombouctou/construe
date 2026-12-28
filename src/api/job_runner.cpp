@@ -8,6 +8,33 @@
 
 namespace construe::api {
 
+#ifdef CONSTRUE_NO_THREADS  // no worker: jobs wait in the queue until somebody waits for them
+
+JobRunner::JobRunner() = default;
+
+JobRunner::~JobRunner() { stop(); }
+
+void JobRunner::stop() { stop_ = true; }
+
+void JobRunner::enqueue(Job job) { queue_.push_back(std::move(job)); }
+
+void JobRunner::loop() {
+    while (!stop_ && !busy_ && !queue_.empty()) {
+        Job job = std::move(queue_.front());
+        queue_.pop_front();
+        busy_ = true;
+        job.run(job.cancel.get());
+        busy_ = false;
+    }
+}
+
+bool JobRunner::waitIdle(int) {
+    loop();
+    return queue_.empty() && !busy_;
+}
+
+#else
+
 JobRunner::JobRunner() : worker_([this] { loop(); }) {}
 
 JobRunner::~JobRunner() { stop(); }
@@ -53,5 +80,7 @@ bool JobRunner::waitIdle(int timeoutMs) {
     std::unique_lock lk(mu_);
     return idleCv_.wait_for(lk, std::chrono::milliseconds(timeoutMs), [&] { return queue_.empty() && !busy_; });
 }
+
+#endif
 
 }

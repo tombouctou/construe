@@ -97,7 +97,7 @@ unsigned long faultOf(F& f) {
         return code;
     }
 }
-#elif defined(__EMSCRIPTEN__)
+#elif defined(__EMSCRIPTEN__) || defined(__wasi__)
 // A hardware fault is a WebAssembly trap: it raises no signal and cannot be resumed from C++.
 template <class F>
 unsigned long faultOf(F& f) {
