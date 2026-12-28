@@ -17,9 +17,11 @@
 #include <Quantity_Color.hxx>
 #include <BRepBuilderAPI_MakeSolid.hxx>
 #include <BRepBuilderAPI_Sewing.hxx>
+#ifndef CONSTRUE_NO_IGES
 #include <IGESCAFControl_Reader.hxx>
 #include <IGESCAFControl_Writer.hxx>
 #include <IGESControl_Controller.hxx>
+#endif
 #include <ShapeFix_Solid.hxx>
 #include <STEPCAFControl_Reader.hxx>
 #include <STEPCAFControl_Writer.hxx>
@@ -225,6 +227,7 @@ Status stepWrite(const std::string& path, const std::vector<OccStepProduct>& pro
     }
 }
 
+#ifndef CONSTRUE_NO_IGES
 Status igesWrite(const std::string& path, const std::vector<OccStepProduct>& products, int root, bool surfacesOnly) {
     try {
         Handle(TDocStd_Document) doc = productsDoc(products, root);
@@ -240,6 +243,7 @@ Status igesWrite(const std::string& path, const std::vector<OccStepProduct>& pro
         return Error("IO_WRITE").with("detail", std::string(e.GetMessageString())).with("file", path);
     }
 }
+#endif
 
 namespace {
 
@@ -404,6 +408,7 @@ Result<std::pair<std::vector<OccStepProduct>, int>> stepRead(const std::string& 
     }
 }
 
+#ifndef CONSTRUE_NO_IGES
 Result<OccIgesRead> igesRead(const std::string& path) {
     if (auto tooLong = pathTooLong(path)) return *tooLong;
     std::error_code ec;
@@ -466,5 +471,6 @@ Result<OccIgesRead> igesRead(const std::string& path) {
         return Error("KERNEL_IMPORT_FAILED").with("detail", std::string(e.GetMessageString()));
     }
 }
+#endif
 
 }

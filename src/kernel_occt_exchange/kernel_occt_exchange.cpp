@@ -148,6 +148,7 @@ Result<StepModel> readStep(const Kernel& k, const std::string& path, const Cance
     }
 }
 
+#ifndef CONSTRUE_NO_IGES
 Status writeIges(const Kernel& k, const std::string& path, const StepModel& model, const kernel::IgesWriteOptions& options) {
     try {
         auto ps = productsOf(k, model);
@@ -157,7 +158,9 @@ Status writeIges(const Kernel& k, const std::string& path, const StepModel& mode
         return occtError("writeIges", e);
     }
 }
+#endif
 
+#ifndef CONSTRUE_NO_IGES
 Result<StepModel> readIges(const Kernel& k, const std::string& path) {
     try {
         auto r = igesRead(path);
@@ -171,5 +174,6 @@ Result<StepModel> readIges(const Kernel& k, const std::string& path) {
         return occtError("readIges", e);
     }
 }
+#endif
 
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""trim.py <program.rsp> <folder of clang's objects> <new.rsp> [name of a source to add ...]
+"""trim.py <program.rsp> <folder of clang's objects> <new.rsp> [--no-iges] [name of a source to add ...]
 
 Keeps the sources a link with static libraries takes: construe's own and what they need, found in the symbols of clang's objects."""
 import collections
@@ -11,6 +11,7 @@ from pathlib import Path
 
 rsp, objects, new, *add = sys.argv[1:]
 lines = Path(rsp).read_text().splitlines()
+iges = "--no-iges" in add
 is_source = lambda l: re.search(r'\.(cxx|cpp|c)"?$', l)
 sources = [l for l in lines if is_source(l)]
 obj = {}
@@ -38,7 +39,7 @@ own = {i for i, s in enumerate(sources) if "/occt/" not in s} | {i for i, s in e
 kept, todo = set(own), list(own)
 while todo:
     for n in needs[todo.pop()]:
-        d = defs.get(n)
+        d = {i for i in defs.get(n, ()) if not (iges and "/TKDEIGES/" in sources[i])}
         if d and not d & kept:
             i = min(d)
             kept.add(i)
@@ -51,5 +52,7 @@ for l in lines:
     if k in kept:
         out.append(l)
     k += 1
+if iges:
+    out[0:0] = ["-DCONSTRUE_NO_IGES"]
 Path(new).write_text("\n".join(out) + "\n")
 print(f"kept {len(kept)} of {len(sources)} sources, {len(own)} of them construe's")

@@ -18,7 +18,11 @@ static_assert(COMPUTE_THREADS_MAX == kernel_occt::THREADS_MAX, "one limit of the
 api::SessionPtr createSession(api::Callbacks callbacks) {
     return api::createSession(
         kernel_occt::createKernelWithExchange({&kernel_occt_exchange::writeStep, &kernel_occt_exchange::readStep,
+#ifdef CONSTRUE_NO_IGES
+                                               nullptr, nullptr}),
+#else
                                                &kernel_occt_exchange::writeIges, &kernel_occt_exchange::readIges}),
+#endif
         std::move(callbacks));
 }
 

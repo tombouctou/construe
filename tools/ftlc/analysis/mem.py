@@ -19,7 +19,7 @@ if a[0] == "--limit":
 t, grew, last = time.time(), [], 0
 p = subprocess.Popen(a)
 while p.poll() is None:
-    time.sleep(0.5)
+    time.sleep(0.2)
     w = time.time() - t
     if w - last >= 10:
         last = w
@@ -30,6 +30,12 @@ while p.poll() is None:
             pass
     if w > limit:
         p.kill()
+    try:  # stop before the whole job is stopped
+        if int(open(f"/proc/{p.pid}/statm").read().split()[1]) * 4096 > float(os.environ.get("MAX_GIB", 15.7)) * 2**30:
+            print("mem.py: stopped, too much memory", flush=True)
+            p.kill()
+    except (OSError, IndexError):
+        pass
 u = resource.getrusage(resource.RUSAGE_CHILDREN)
 print(f"mem.py: rc {p.returncode} wall {time.time() - t:.1f} s cpu {u.ru_utime + u.ru_stime:.1f} s peak {u.ru_maxrss / 2**20:.2f} GiB major faults {u.ru_majflt} | {' '.join(grew)}", flush=True)
 sys.exit(p.returncode)
