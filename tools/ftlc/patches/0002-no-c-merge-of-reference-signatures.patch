@@ -1,0 +1,15 @@
+diff --git a/src/front/sema_funcptr.cpp b/src/front/sema_funcptr.cpp
+index 82dfdbe..60f2ae2 100644
+--- a/src/front/sema_funcptr.cpp
++++ b/src/front/sema_funcptr.cpp
+@@ -1721,7 +1721,9 @@ bool Parser::build_fn_dispatchers() {
+             }
+         }
+         Vec<Func*> merged;
+-        if (unit_langs_ && !open && via_base.empty()) {
++        // C has no references: a signature with one is never shared with a C file.
++        bool cxx_only = any_of(info.fty->params, [](Type* t) { return t->kind == TypeKind::Ref && !t->copy_in; });
++        if (unit_langs_ && !open && via_base.empty() && !cxx_only) {
+             if (info.c_key.empty()) {
+                 Type c_view = plain();
+                 info.c_key = bare(&c_view);

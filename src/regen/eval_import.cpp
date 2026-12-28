@@ -17,7 +17,7 @@ using namespace detail;
 EvalPtr RegenEngine::evalImport(detail::Ctx& c, const StatePtr& input, const std::shared_ptr<PartState>& st, bool& ) {
     [[maybe_unused]] const doc::Feature& f = c.f;
     const Json& d = f.pattern()->def();
-    auto shape = exchange(k_).shapeFromBrep(d.value("brep", std::string()));
+    auto shape = kernel::exchange(k_).shapeFromBrep(d.value("brep", std::string()));
     if (!shape) {
         c.error(shape.error(), "/brep");
         return finish(c, input);

@@ -1,0 +1,14 @@
+diff --git a/src/front/parse_decls.cpp b/src/front/parse_decls.cpp
+index 621e6f9..c0e6514 100644
+--- a/src/front/parse_decls.cpp
++++ b/src/front/parse_decls.cpp
+@@ -4461,7 +4461,8 @@ void Parser::using_directive() {
+             using_views_[at] = {static_cast<u32>(tu_count_), read_of_line(toks_[at - 1].loc().line)};
+         for (u32 n = cur_ns_;; n = nss_[n].parent) {
+             bool known = false;
+-            for (usize i = 0; i < nss_[n].usings.size() && !known; ++i)
++            // With several files every read of a directive counts: a later file may see only this one.
++            for (usize i = 0; !(at && view_filter_) && i < nss_[n].usings.size() && !known; ++i)
+                 known = nss_[n].usings[i] == target && nss_[n].using_pos[i] <= at && using_visible(nss_[n].using_pos[i]);
+             if (!known) {
+                 nss_[n].usings.push_back(target);

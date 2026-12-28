@@ -35,11 +35,11 @@ Error textError(const char* reason, int line, int column) {
 
 std::string writeTableText(const TableText& t, char delimiter) {
     std::string out = "name";
-    for (const auto& h : t.header) out += delimiter + quoted(h, delimiter);
+    for (const auto& h : t.header) out += delimiter + (quoted)(h, delimiter);
     out += '\n';
     for (const auto& r : t.rows) {
-        out += quoted(r.name, delimiter);
-        for (const auto& v : r.values) out += delimiter + quoted(v, delimiter);
+        out += (quoted)(r.name, delimiter);
+        for (const auto& v : r.values) out += delimiter + (quoted)(v, delimiter);
         out += '\n';
     }
     return out;
