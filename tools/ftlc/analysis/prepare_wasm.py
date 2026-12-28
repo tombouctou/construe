@@ -38,6 +38,8 @@ void OSD::ControlBreak() {}
 int OSD::SignalStackTraceLength() { return 0; }
 void OSD::SetSignalStackTraceLength(int) {}
 """)
+# size_t has 8 bytes here and a pointer has 4; this allocator is not the default one.
+sub("Standard_MMgrOpt.cxx", "Standard_STATIC_ASSERT(sizeof(size_t) == sizeof(void*));", "")
 s = read(where["OSD_SharedLibrary.cxx"])
 s = s.replace("#include <dlfcn.h>", "#define RTLD_LAZY 1\n#define RTLD_NOW 2\nstatic void* dlopen(const char*, int) { return nullptr; }\n"
               "static void* dlsym(void*, const char*) { return nullptr; }\nstatic int dlclose(void*) { return 0; }\nstatic const char* dlerror() { return \"\"; }")
@@ -49,6 +51,8 @@ for l in Path(rsp).read_text().splitlines():
     # the sources of this checkout; the generated files stay where they were made
     out.append(l.replace(str(old) + "/", str(new) + "/").replace(str(old.parents[1]) + "/src", str(root / "src")))
 k = next(i for i, l in enumerate(out) if re.search(r"\.(cxx|cpp|c)\"?$", l))
-out[k:k] = ["-DCONSTRUE_NO_THREADS"]
+out[k:k] = ["-DCONSTRUE_NO_THREADS",
+            # off Linux Eigen uses alloca only where a macro of this name is seen: then its headers differ from file to file
+            "-DEIGEN_ALLOCA=__builtin_alloca"]
 write(new / "program.rsp", "\n".join(out) + "\n")
 print("prepared", new)

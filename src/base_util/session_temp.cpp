@@ -69,10 +69,12 @@ LockState tryLock(const fs::path& p, bool create, std::intptr_t& out) {
     const int fd = ::open(p.c_str(), (create ? O_CREAT : 0) | O_RDWR | O_CLOEXEC, 0600);
     if (fd < 0) return errno == ENOENT ? LockState::Missing : LockState::Busy;
     if (const auto hook = lockOpenedHook.load()) hook(p);
+#ifndef __wasi__
     if (::flock(fd, LOCK_EX | LOCK_NB) != 0) {
         ::close(fd);
         return LockState::Busy;
     }
+#endif
     struct stat opened {};
     struct stat named {};
     if (::fstat(fd, &opened) != 0 || ::stat(p.c_str(), &named) != 0 || opened.st_dev != named.st_dev ||
