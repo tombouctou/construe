@@ -35,6 +35,8 @@ sub("Adaptor3d_CurveOnSurface.cxx", "#include <Standard_Assert.hxx>", """#includ
 linux = sys.argv[4:] == ["linux"]
 if linux:
     text = Path(rsp).read_text().replace(str(old) + "/", str(new) + "/").replace(str(old.parents[1]) + "/src", str(root / "src"))
+    if "-DCONSTRUE_NO_IGES" in text:
+        text += str(root / "tools/ftlc/analysis/stubs.cpp") + "\n"
     write(new / "program.rsp", text)
     sys.exit(print("prepared for Linux", new))
 for n in ("OSD_Process.cxx", "OSD_Path.cxx", "Message_PrinterOStream.cxx", "OSD_Chronometer.cxx", "Font_FontMgr.cxx", "STEPConstruct_AP203Context.cxx"):
@@ -68,5 +70,8 @@ k = next(i for i, l in enumerate(out) if re.search(r"\.(cxx|cpp|c)\"?$", l))
 out[k:k] = ["-DCONSTRUE_NO_THREADS",
             # off Linux Eigen uses alloca only where a macro of this name is seen: then its headers differ from file to file
             "-DEIGEN_ALLOCA=__builtin_alloca"]
+write(new / "em.rsp", "\n".join(out) + "\n")  # for Emscripten, which has no need of the stubs
+if "-DCONSTRUE_NO_IGES" in out:
+    out.append(str(root / "tools/ftlc/analysis/stubs.cpp"))
 write(new / "program.rsp", "\n".join(out) + "\n")
 print("prepared", new)
