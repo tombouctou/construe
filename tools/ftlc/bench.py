@@ -73,6 +73,7 @@ else:
     own = [r.split(":")[0][6:] for r in rules if re.match(r"build o/\S+: cc? ", r) and f"{OUT}/occt/" not in r]
     run("clang, clean: construe", [*build, *own])
     run("clang, clean: the rest, OpenCASCADE and link", build)
+    build = ["tools/ftlc/build.sh", "--compiler", "clang"]
 for _ in range(3):
     run(f"{which}, nothing changed", build)
 edits(which, build)

@@ -9,6 +9,7 @@
 The list of sources, definitions and generated files comes from the configured CMake folder (Ninja; any platform).
 Written to --out:
     occt/, include/   copies of the OpenCASCADE sources and of all headers, with the edits FTLC needs
+    generate.sh       makes the generated sources again
     <target>.rsp      arguments and sources, one per line
     clang/build.ninja the same sources for clang, an object per file, precompiled headers as in CMake (with --clang)
 The sources of construe are not copied: they are compiled where they are.
@@ -114,8 +115,12 @@ def main():
     say = lambda *c: subprocess.run([*ninja, *c], check=True, capture_output=True, text=True).stdout
     made = [l.split(":")[0] for l in say("-t", "targets", "all").splitlines() if ": CUSTOM_COMMAND" in l]
     made = [m for m in made if m.endswith((".cpp", ".h", ".inc")) and not os.path.isabs(m)]
-    if made:
-        subprocess.run([*ninja, *made], check=True, stdout=subprocess.DEVNULL)
+    # Their own commands only: ninja would first compile everything these files are ordered after. They hold the hash of
+    # the sources of a module, so build.sh runs them before every build; a file with the same text is not written.
+    steps = "".join("(" + say("-t", "commands", "-s", m).strip() + ")\n" for m in made)
+    a.out.mkdir(parents=True, exist_ok=True)
+    write(a.out / "generate.sh", "set -e\ncd " + shlex.quote(str(a.build)) + "\n" + steps)
+    subprocess.run(["bash", str(a.out / "generate.sh")], check=True, stdout=subprocess.DEVNULL)
 
     commands = say("-t", "commands", a.target).splitlines()
     jobs, defines, pch = [], [], {}

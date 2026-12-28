@@ -43,6 +43,8 @@ if [ "$prepare" = 1 ] || [ ! -f "$out/$target.rsp" ]; then
     --include "${CONSTRUE_INCLUDE_DIR:?}" --out "$out" --target "$target" --clang "${CONSTRUE_CLANG:-clang++}"
 fi
 
+bash "$out/generate.sh" >/dev/null
+
 if [ "$compiler" = clang ]; then
   [ "$clean" = 0 ] || rm -rf "$out/clang/o" "$out/clang/pch" "$out/clang/$target" "$out/clang/.ninja_deps" "$out/clang/.ninja_log"
   ninja -C "$out/clang" -j "$jobs" --quiet "$target"
