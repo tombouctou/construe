@@ -6,9 +6,9 @@ const load = async (f) => {
   const wasi = new WASI({ version: 'preview1' });
   const m = await WebAssembly.compile(readFileSync(f)), imp = { ...wasi.getImportObject() };
   for (const i of WebAssembly.Module.imports(m)) { imp[i.module] ??= {}; imp[i.module][i.name] ??= () => 0; }
-  const { exports: e } = await WebAssembly.instantiate(m, imp);
-  if (e._initialize) e._initialize();
-  return e;
+  const i = await WebAssembly.instantiate(m, imp);
+  if (i.exports._initialize) wasi.initialize(i);
+  return i.exports;
 };
 const [a, b] = [await load(process.argv[2]), await load(process.argv[3])], pick = (e, n) => e['bench_' + n] ?? e['_bench_' + n];
 for (const n of ['log', 'exp', 'sin', 'cos', 'tan', 'atan2', 'pow', 'sqrt', 'acos', 'hypot', 'nothing']) {

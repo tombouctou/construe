@@ -17,6 +17,7 @@ B(sqrt, sqrt(x)) B(acos, acos(y * 0.5)) B(hypot, hypot(x, y)) B(nothing, x * y)
 #include <stdio.h>
 #include <time.h>
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec * 1e-6; }
-#define R(n) { double b = 1e9, v = 0; for (int k = 0; k < 7; k++) { double t = now(); v = bench_##n(1000000, 0.5); t = now() - t; if (t < b) b = t; } printf("%-8s %8.2f ms  %.17g\n", #n, b, v); }
+#define R(n) { double b = 1e9, v = 0; for (int k = 0; k < 7; k++) { double t = now(); v = bench_##n(1000000, S); t = now() - t; if (t < b) b = t; } printf("%-8s %8.2f ms  %.17g\n", #n, b, v); }
+static volatile double S = 0.5;
 int main(void) { R(log) R(exp) R(sin) R(cos) R(tan) R(atan2) R(pow) R(sqrt) R(acos) R(hypot) R(nothing) return 0; }
 #endif
