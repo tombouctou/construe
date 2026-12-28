@@ -19,6 +19,11 @@ static void dump(void) {
   FILE* f = fopen(getenv("SAMPLES"), "w");
   for (int k = 0; f && k < count && k < 1 << 20; k++) fprintf(f, "%lx\n", pcs[k]);
   if (f) fclose(f);
+  char name[4096], line[4096];
+  snprintf(name, sizeof name, "%s.maps", getenv("SAMPLES"));
+  FILE *in = fopen("/proc/self/maps", "r"), *out = fopen(name, "w");
+  while (in && out && fgets(line, sizeof line, in)) fputs(line, out);
+  if (out) fclose(out);
 }
 __attribute__((constructor)) static void start(void) {
   if (!getenv("SAMPLES")) return;

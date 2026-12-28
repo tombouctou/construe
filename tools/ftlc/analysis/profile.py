@@ -4,6 +4,7 @@
 import bisect
 import collections
 import json
+import os
 import re
 import subprocess
 import sys
@@ -14,6 +15,12 @@ MATH = re.compile(r"^_*(ftl_|ieee754_|kernel_)*(log|log2|log10|log1p|exp|exp2|ex
 MEMORY = re.compile(r"^_*(ftl_)?(emscripten_builtin_)?(malloc|free|calloc|realloc|memset|memcpy|memmove|memcmp|dlmalloc|dlfree|operator new|operator delete|_Zn[wa]|_Zd[la])|^(Zn|Zd)|Allocat")
 
 def group(n):
+    if n.startswith("[libm"):
+        return "maths: libm, all functions"
+    if n.startswith("[libc"):
+        return "libc: memory, strings, locks"
+    if n.startswith("[libstdc") or n.startswith("[libgcc"):
+        return "types, exceptions"
     if MATH.match(n):
         for g, r in GROUPS:
             if re.search(r, n):
@@ -35,8 +42,22 @@ if sys.argv[1] == "native":
             syms.append((int(w[0], 16), w[2]))
     syms.sort()
     at = [s[0] for s in syms]
+    maps = []
+    for l in open(samples + ".maps"):
+        w = l.split()
+        if len(w) > 5:
+            lo, hi = (int(x, 16) for x in w[0].split("-"))
+            maps.append((lo, hi, w[5]))
+    exe = os.path.realpath(prog)
+    moves = open(prog, "rb").read(18)[16] == 3
+    base = min((m[0] for m in maps if m[2] == exe), default=0) if moves else 0
     for l in open(samples):
-        k = bisect.bisect_right(at, int(l, 16)) - 1
+        a = int(l, 16)
+        m = next((m for m in maps if m[0] <= a < m[1]), None)
+        if m and m[2] != exe and "/" in m[2]:
+            c["[" + os.path.basename(m[2]) + "]"] += 1
+            continue
+        k = bisect.bisect_right(at, a - base) - 1
         c[syms[k][1] if k >= 0 else "?"] += 1
 else:
     p = json.load(open(sys.argv[2]))
