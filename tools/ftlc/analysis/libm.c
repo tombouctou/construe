@@ -9,7 +9,7 @@
 #else
 #define EXPORT(n) __attribute__((noinline))
 #endif
-#define B(n, e) EXPORT(bench_##n) double bench_##n(int n, double seed) { double s = 0.0; \
+#define B(F, e) EXPORT(bench_##F) double bench_##F(int n, double seed) { double s = 0.0; \
   for (int i = 1; i <= n; i++) { double x = seed + (double)i * 0.01, y = seed + (double)(i & 1023) * 0.001; (void)x; (void)y; s += e; } return s; }
 B(log, log(x)) B(exp, exp(y)) B(sin, sin(x)) B(cos, cos(x)) B(tan, tan(x)) B(atan2, atan2(x, y + 1.0)) B(pow, pow(x, y))
 B(sqrt, sqrt(x)) B(acos, acos(y * 0.5)) B(hypot, hypot(x, y)) B(nothing, x * y)
