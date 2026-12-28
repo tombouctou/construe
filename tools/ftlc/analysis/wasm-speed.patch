@@ -33,10 +33,10 @@ index 4ffbdba..402c0a9 100644
      if (dyn_typeid_ && (!dyn_typeid_->body || all)) {
          Type* rt = dyn_typeid_->ty->base;
 diff --git a/src/rt/runtime/math_trig2.c b/src/rt/runtime/math_trig2.c
-index 211b249..e618534 100644
+index 211b249..3feafd9 100644
 --- a/src/rt/runtime/math_trig2.c
 +++ b/src/rt/runtime/math_trig2.c
-@@ -346,6 +346,41 @@ __attribute__((always_inline)) static const double* __ftl_128_over_pi_get(void)
+@@ -346,10 +346,47 @@ __attribute__((always_inline)) static const double* __ftl_128_over_pi_get(void)
    }
  __FTL_SINCOS_CORE(__ftl_sincos_hw, __builtin_ftl_fma, 1)
  __FTL_SINCOS_CORE(__ftl_sincos_sw, __FTL_SW_FMA, 0)
@@ -73,8 +73,28 @@ index 211b249..e618534 100644
 +  if (mode == 2) *cp = hh[1];
 +  return hh[mode == 1];
 +}
-+#define __ftl_sincos_sw __ftl_sincos_quick
++#define __FTL_SINCOS_OTHER __ftl_sincos_quick
++#else
++#define __FTL_SINCOS_OTHER __ftl_sincos_sw
 +#endif
  double __ftl_sincos2(double x, double* c) {
    return __FTL_IF_FMA(__ftl_sincos_hw(x, 2, c),
        (__builtin_ftl_isa() & 512) || (__ftl_fma_hw ? __ftl_fma_hw : __ftl_fma_check()) == 2
+-          ? __ftl_sincos_hw(x, 2, c) : __ftl_sincos_sw(x, 2, c));
++          ? __ftl_sincos_hw(x, 2, c) : __FTL_SINCOS_OTHER(x, 2, c));
+ }
+ void sincos(double x, double* s, double* c) {
+   double co;
+@@ -357,9 +394,9 @@ void sincos(double x, double* s, double* c) {
+   *s = si;
+   *c = co;
+ }
+-__FTL_FMA_DISPATCH(double, sin, (double x), (x), __ftl_sincos_hw(x, 0, 0), __ftl_sincos_sw(x, 0, 0))
+-__FTL_FMA_DISPATCH(double, cos, (double x), (x), __ftl_sincos_hw(x, 1, 0), __ftl_sincos_sw(x, 1, 0))
+-__FTL_FMA_DISPATCH(double, tan, (double x), (x), __ftl_sincos_hw(x, 3, 0), __ftl_sincos_sw(x, 3, 0))
++__FTL_FMA_DISPATCH(double, sin, (double x), (x), __ftl_sincos_hw(x, 0, 0), __FTL_SINCOS_OTHER(x, 0, 0))
++__FTL_FMA_DISPATCH(double, cos, (double x), (x), __ftl_sincos_hw(x, 1, 0), __FTL_SINCOS_OTHER(x, 1, 0))
++__FTL_FMA_DISPATCH(double, tan, (double x), (x), __ftl_sincos_hw(x, 3, 0), __FTL_SINCOS_OTHER(x, 3, 0))
+ __attribute__((always_inline)) static const struct __ftl_d2* __ftl_atan_i64_get(void) {
+   static const struct __ftl_d2 t[65] = {
+   {0.0, 0.0}, {-0x1.220c39d4dff5p-61, 0x1.fff555bbb729bp-7}, {-0x1.5ec431444912cp-60, 0x1.ffd55bba97625p-6},
