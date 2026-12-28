@@ -851,6 +851,9 @@ void SessionState::enqueueSave(std::shared_ptr<SavePlan> plan, std::function<voi
         saveCv_.notify_all();
     };
     runner_.enqueue(std::move(job));
+#ifdef CONSTRUE_NO_THREADS
+    runner_.waitIdle(0);
+#endif
 }
 
 Status SessionState::saveDocument(const std::optional<std::string>& p0) {
