@@ -167,6 +167,17 @@ def main():
     write(a.out / f"{a.target}.rsp", "\n".join(map(quote, flags + sources)) + "\n")
 
     if a.clang:
+        # The clang of emsdk has lld, but not under the name for ELF.
+        beside = Path(shutil.which(a.clang) or a.clang).resolve().parent
+        (a.out / "clang").mkdir(exist_ok=True)
+        linker = ""
+        if shutil.which("ld.lld") or (beside / "ld.lld").exists():
+            linker = "-fuse-ld=lld"
+        elif (beside / "lld").exists():
+            link = a.out / "clang/ld.lld"
+            link.unlink(missing_ok=True)
+            link.symlink_to(beside / "lld")
+            linker = f"--ld-path={link}"
         esc = lambda s: s.replace("$", "$$").replace(" ", "$ ").replace(":", "$:")
         out = [f"cxx = {a.clang}", f"flags = -march=haswell {' '.join(shlex.quote(x) for x in flags)}",
                "rule cc", "  command = $cxx $flags $pch -MMD -MF $out.d -c $in -o $out", "  depfile = $out.d", "  deps = gcc",
@@ -174,7 +185,7 @@ def main():
                + " -MMD -MF $out.d -c $in -o $out", "  depfile = $out.d", "  deps = gcc",
                "rule pch", "  command = $cxx $flags -fpch-instantiate-templates -x c++-header -MMD -MF $out.d -c $in -o $out",
                "  depfile = $out.d", "  deps = gcc",
-               "rule ld", "  command = $cxx -pthread -fuse-ld=lld -Wl,--gc-sections @$out.rsp -o $out -ldl",
+               "rule ld", f"  command = $cxx -pthread {linker} -Wl,--gc-sections @$out.rsp -o $out -ldl",
                "  rspfile = $out.rsp", "  rspfile_content = $in"]
         names = {d: f"pch/{i}.pch" for i, d in enumerate(sorted(pch))}
         out += [f"build {n}: pch {esc(d)}/cmake_pch.hxx" for d, n in names.items()]
@@ -186,7 +197,6 @@ def main():
             p = names.get(use.get(s))
             out.append(f"build {o}: {'c' if s.endswith('.c') else 'cc'} {esc(s)}" + (f" | {p}\n  pch = -include-pch {p}" if p else ""))
         out += [f"build {a.target}: ld {' '.join(objects)}", f"default {a.target}"]
-        (a.out / "clang").mkdir(exist_ok=True)
         write(a.out / "clang/build.ninja", "\n".join(out) + "\n")
     print(f"prepared: {len(jobs)} sources of construe, {len(occt)} of OpenCASCADE ({len(toolkits)} toolkits)")
 

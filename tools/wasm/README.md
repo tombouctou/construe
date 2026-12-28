@@ -10,6 +10,8 @@ Work in progress in this fork: the geometry kernel, the console programs and the
   OpenH264 is not used, recording to MP4 is not available. The triplet turns off `OCC_CONVERT_SIGNALS` of OpenCASCADE:
   with it the compiler writes functions that browsers refuse to load.
 - All modules are linked statically.
+- FTLC cannot build this port (no threads in its WebAssembly, no Emscripten, no Qt). It builds the console programs for
+  x86-64 Linux: [tools/ftlc](../ftlc/README.md).
 
 ```
 source <emsdk>/emsdk_env.sh
