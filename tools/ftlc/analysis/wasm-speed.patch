@@ -1,0 +1,80 @@
+diff --git a/src/front/sema_classes.cpp b/src/front/sema_classes.cpp
+index 4ffbdba..402c0a9 100644
+--- a/src/front/sema_classes.cpp
++++ b/src/front/sema_classes.cpp
+@@ -8595,11 +8595,26 @@ void Parser::finish_polymorphism() {
+     for (auto& [t, f] : dsize_funcs_) {
+         Vec<Type*>* cs = family(f, t);
+         if (!cs) continue;
+-        Expr* r = int_lit(t->size, ulong_type, loc);
++        Vec<Pair<i32, i64>> sizes;
+         for (Type* c : *cs)
+             if (c->sd != t->sd && c->size != t->size)
+-                for (i32 id : ids_of(c)) when_id(f, id, int_lit(c->size, ulong_type, loc), r);
+-        return_body(f, r);
++                for (i32 id : ids_of(c)) {
++                    usize k = sizes.size();
++                    sizes.push_back({id, i64(c->size)});
++                    for (; k > 0 && sizes[k - 1].first > id; --k) sizes[k] = sizes[k - 1];
++                    sizes[k] = {id, i64(c->size)};
++                }
++        auto search = [&](auto& self, usize lo, usize hi) -> Expr* {
++            if (lo == hi) return int_lit(t->size, ulong_type, loc);
++            usize mid = lo + (hi - lo) / 2;
++            bool one = hi - lo == 1;
++            return cond_of({ulong_type,
++                bin(one ? ExprKind::Eq : ExprKind::Lt, int_type, var_node(f->params[0], int_type, loc),
++                    int_lit(sizes[mid].first, int_type)),
++                one ? int_lit(sizes[mid].second, ulong_type, loc) : self(self, lo, mid),
++                one ? int_lit(t->size, ulong_type, loc) : self(self, mid, hi)}, loc);
++        };
++        return_body(f, search(search, 0, sizes.size()));
+     }
+     if (dyn_typeid_ && (!dyn_typeid_->body || all)) {
+         Type* rt = dyn_typeid_->ty->base;
+diff --git a/src/rt/runtime/math_trig2.c b/src/rt/runtime/math_trig2.c
+index 211b249..e618534 100644
+--- a/src/rt/runtime/math_trig2.c
++++ b/src/rt/runtime/math_trig2.c
+@@ -346,6 +346,41 @@ __attribute__((always_inline)) static const double* __ftl_128_over_pi_get(void)
+   }
+ __FTL_SINCOS_CORE(__ftl_sincos_hw, __builtin_ftl_fma, 1)
+ __FTL_SINCOS_CORE(__ftl_sincos_sw, __FTL_SW_FMA, 0)
++#if defined(__wasm__)
++/* The quick phase of __ftl_sincos_hw without a fused multiply-add: the first two products of the reduction are exact
++   (33-bit constants, |kd| < 2^20), one product needs its error (Dekker), the others may round. What the rounding test
++   does not settle goes to the exact version, so the results are the same bits. */
++static inline double __ftl_two_prod_err(double a, double b, double p) {
++  double t = 0x1.0000002p27 * a, ah = t - (t - a), al = a - ah;
++  double v = 0x1.0000002p27 * b, bh = v - (v - b), bl = b - bh;
++  return ((ah * bh - p) + ah * bl + al * bh) + al * bl;
++}
++static double __ftl_sincos_quick(double x, int mode, double* cp) {
++  int xe = (int)((*(unsigned long*)&x >> 52) & 0x7ff);
++  if (mode == 3 || xe < 1023 - 4 || xe >= 1023 + 14) return __ftl_sincos_sw(x, mode, cp);
++  double kd = (x * 0x1.45f306dc9c883p5 + 0x1.8p52) - 0x1.8p52;
++  double yh = x - kd * 0x1.921fb544p-6, ym = kd * 0x1.0b4611a6p-40;
++  double uh = yh - ym, ul = ((yh - uh) - ym) - kd * 0x1.3198a2e037073p-75;
++  unsigned k = (unsigned)(long)kd;
++  double u2 = uh * uh, hh[2] = {0, 0};
++  if (!(u2 >= 0x1p-80)) return __ftl_sincos_sw(x, mode, cp);
++  double s2 = (u2 * (u2 * -0x1.a01993d92f7d6p-13 + 0x1.11111111073bfp-7) + -0x1.5555555555555p-3) * (u2 * uh);
++  double c2 = u2 * -0.5 + u2 * u2 * (u2 * -0x1.6c165d375735dp-10 + 0x1.5555555549dbfp-5);
++  const struct __ftl_d2* tab = __ftl_sin_kpi128_get();
++  for (int j = 0; j < 2; j++)
++    if (mode == 2 || mode == j) {
++      const struct __ftl_d2 *a = tab + ((k + 64 * j) & 255), *b = tab + ((k + 64 * j + 64) & 255);
++      double p = b->hi * uh, h = a->hi + p;
++      double t = __ftl_two_prod_err(b->hi, uh, p) + (p - (h - a->hi)) + (b->lo * uh + a->lo);
++      double l = a->hi * c2 + (b->hi * s2 + (((b->hi - a->hi * uh) - b->hi * u2 * 0.5) * ul + t));
++      hh[j] = h + (l + h * 0x1p-62);
++      if (hh[j] != h + (l - h * 0x1p-62)) return __ftl_sincos_sw(x, mode, cp);
++    }
++  if (mode == 2) *cp = hh[1];
++  return hh[mode == 1];
++}
++#define __ftl_sincos_sw __ftl_sincos_quick
++#endif
+ double __ftl_sincos2(double x, double* c) {
+   return __FTL_IF_FMA(__ftl_sincos_hw(x, 2, c),
+       (__builtin_ftl_isa() & 512) || (__ftl_fma_hw ? __ftl_fma_hw : __ftl_fma_check()) == 2
