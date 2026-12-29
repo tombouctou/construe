@@ -38,7 +38,7 @@ if sys.argv[1] == "native":
     syms = []
     for l in subprocess.run([nm, "-C", prog], capture_output=True, text=True).stdout.splitlines():
         w = l.split(" ", 2)
-        if len(w) == 3 and w[1] in "tTwWiVu":
+        if len(w) == 3 and w[0] and w[1] in "tTwWiVu":
             syms.append((int(w[0], 16), w[2]))
     syms.sort()
     at = [s[0] for s in syms]
