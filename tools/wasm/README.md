@@ -21,6 +21,12 @@ cmake --build --preset wasm --target construe_rec_cli
 node build/wasm/bin/construe_rec_cli.js part.step --out part.construe
 ```
 
+For daily edits configure with `wasm-dev` (or `wasm-app-dev` for the page) in place of `wasm-emscripten` (`wasm-app`):
+the objects are the same, only the link is quick (`CONSTRUE_WASM_LINK=O1`). For the kernel program the link takes 2 s
+instead of 116 s, for the page 10 s instead of 206 s. The program runs about as fast, but its file is about a third
+larger, so do not publish it. Both presets use the folder `build/wasm`; to go back configure with the first one again,
+only the link is repeated. `tools/wasm/bench/links.sh` measures the levels.
+
 ## Checking the build
 
 `construe_wasm_check` needs no reference build: it compares the kernel with values known from formulas and with

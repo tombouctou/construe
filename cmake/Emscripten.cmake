@@ -5,6 +5,16 @@
 add_compile_options(-pthread -fwasm-exceptions -ffp-contract=off)
 add_link_options(-pthread -fwasm-exceptions)
 
+# The link optimises the whole program again, which is most of the time of a build after an edit. For daily work it can be
+# cheaper; the objects are compiled as always. Empty: as the build type says (the presets of a release).
+set(CONSTRUE_WASM_LINK "" CACHE STRING "Optimisation of the WebAssembly link only: O0, O1, O2, O3; empty - of the build type")
+if(CONSTRUE_WASM_LINK)
+  if(NOT CONSTRUE_WASM_LINK MATCHES "^O[0-3]$")
+    message(FATAL_ERROR "CONSTRUE_WASM_LINK: O0, O1, O2 or O3, not ${CONSTRUE_WASM_LINK}")
+  endif()
+  add_link_options(-${CONSTRUE_WASM_LINK} --profiling-funcs)  # the last -O counts; names of functions in stacks
+endif()
+
 # A console program run by Node: files of the host, main() outside the event loop thread.
 function(construe_wasm_node_program target)
   target_link_options(${target} PRIVATE

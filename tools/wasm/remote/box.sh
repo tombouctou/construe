@@ -45,7 +45,7 @@ pack_bridge() { bash tools/wasm/bridge/pack.sh build/wasm/bin; }
 
 step_build() { build && make construe_wasm_check; }
 step_all() { build && make all; }
-step_app() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS="--profiling-funcs -O1" && make construe construe_bridge_core && pack_bridge; }
+step_app() { deps_qt && preset=wasm-app-dev build -DCMAKE_EXE_LINKER_FLAGS= && make construe construe_bridge_core && pack_bridge; }
 step_page() { deps_qt && preset=wasm-app build -DCMAKE_EXE_LINKER_FLAGS= && make construe construe_bridge_core && pack_bridge && tool_licenses && valid_module; }
 step_kernel() {
   local rc=0

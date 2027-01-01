@@ -82,7 +82,8 @@
         "VCPKG_INSTALLED_DIR": "$env{CONSTRUE_WASM_DEPS}",
         "VCPKG_MANIFEST_INSTALL": "OFF",
         "CONSTRUE_BUILD_APP": "OFF",
-        "CONSTRUE_BUILD_TESTS": "OFF"
+        "CONSTRUE_BUILD_TESTS": "OFF",
+        "CONSTRUE_WASM_LINK": ""
       }
     },
     {
@@ -95,6 +96,18 @@
         "CMAKE_PREFIX_PATH": "$env{CONSTRUE_QT_DIR}",
         "CMAKE_FIND_ROOT_PATH": "$env{CONSTRUE_QT_DIR}"
       }
+    },
+    {
+      "name": "wasm-dev",
+      "displayName": "wasm-emscripten with a quick link, for daily edits",
+      "inherits": "wasm-emscripten",
+      "cacheVariables": { "CONSTRUE_WASM_LINK": "O1" }
+    },
+    {
+      "name": "wasm-app-dev",
+      "displayName": "wasm-app with a quick link, for daily edits",
+      "inherits": "wasm-app",
+      "cacheVariables": { "CONSTRUE_WASM_LINK": "O1" }
     },
     {
       "name": "windows-final",
