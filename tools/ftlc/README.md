@@ -43,6 +43,16 @@ They are for the commit 1786465 (0.4.28, MIT licence); the release without them 
 - `0001`: a `using namespace` seen in one file was not seen in later ones (issue 37, closed, still happens).
 - `0002`: with C files in the program, `void(Json&)` and `void(const Json&)` were called through one signature.
 
+`patches/0.5.1` holds two more, for the trial of the kernel on WebAssembly (MATH-1158). `build.sh` does not use them: they
+are for 0.5.1 (commit a183aae), on top of `0001` and `0002`, and apply to 0.5.11 too.
+
+- `0003`: the size, the destructor, the offset of a cast and the type of an object were found by comparing its class with
+  every class of the program in turn; now with a `switch`.
+- `0004`: quick `sin`, `cos`, `atan`, `atan2`, `asin`, `acos` for WebAssembly, which has no fused multiply-add. When the
+  rounding of the quick result is in doubt, the exact version is called, so the bits are the same.
+
+`tests/run.sh` tests both; `analysis/speed3.sh` and `analysis/same.sh` compare the speed and the documents of programs.
+
 ## Known faults of FTLC and what is done about them
 
 | Fault | Here |
