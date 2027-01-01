@@ -1,0 +1,116 @@
+diff --git a/src/front/sema_classes.cpp b/src/front/sema_classes.cpp
+index 4ffbdba..35d59d1 100644
+--- a/src/front/sema_classes.cpp
++++ b/src/front/sema_classes.cpp
+@@ -8488,11 +8488,8 @@ void Parser::finish_polymorphism() {
+         n = u32(fam.size());
+         return &fam;
+     };
+-    auto when_id = [&](Func* f, i64 k, Expr* then, Expr*& r) {
+-        Expr* cnd = cond_of({r->ty,
+-            bin(ExprKind::Eq, int_type, var_node(f->params[0], int_type, loc), int_lit(k, int_type)), then, r}, loc);
+-        r = cnd;
+-    };
++    Vec<Pair<i64, Expr*>> arms;
++    auto when_id = [&](i64 k, Expr* then) { arms.push_back({k, then}); };
+     auto ids_of = [&](Type* c) {
+         Vec<i32> ids{c->sd->class_id};
+         if (c->sd->poly_repeat) [[unlikely]]
+@@ -8500,15 +8497,39 @@ void Parser::finish_polymorphism() {
+                 if (sub.cls->sd == c->sd) ids.push_back(sub.id);
+         return ids;
+     };
+-    auto return_body = [&](Func* f, Expr* r) {
+-        f->body = block_of({return_of(r, loc)}, loc);
++    auto return_arms = [&](Func* f, Expr* r) {
++        if (arms.size() <= 4) {
++            for (auto& [k, then] : arms)
++                r = cond_of({r->ty,
++                    bin(ExprKind::Eq, int_type, var_node(f->params[0], int_type, loc), int_lit(k, int_type)), then, r}, loc);
++            f->body = block_of({return_of(r, loc)}, loc);
++            arms.clear();
++            return;
++        }
++        auto number = [](const Pair<i64, Expr*>& a) { return a.second->kind == ExprKind::Int ? a.second->ival : LONG_MAX; };
++        std::ranges::stable_sort(arms, {}, number);
++        Stmt* sw = mk_stmt(StmtKind::Switch, loc);
++        Stmt* body = mk_stmt(StmtKind::Block, loc);
++        sw->expr = var_node(f->params[0], int_type, loc);
++        for (usize k = 0; k < arms.size(); ++k) {
++            Stmt* cs = mk_stmt(StmtKind::Case, loc);
++            cs->case_value = arms[k].first;
++            sw->list().push_back(cs);
++            body->list().push_back(cs);
++            bool shared = k + 1 < arms.size() && arms[k].second->kind == ExprKind::Int
++                && arms[k + 1].second->kind == ExprKind::Int && number(arms[k]) == number(arms[k + 1]);
++            if (!shared) body->list().push_back(return_of(arms[k].second, loc));
++        }
++        sw->body = body;
++        f->body = block_of({sw, return_of(r, loc)}, loc);
++        arms.clear();
+     };
+     for (const DynamicCastOffset& d : dynamic_cast_offsets_) {
+         Vec<Type*>* cs = family(d.f, d.from);
+         if (!cs) continue;
+         Expr* r = int_lit(d.target ? LONG_MIN : 0, long_type, loc);
+         auto when_off = [&](i64 id, Expr* off) {
+-            if (d.target || off->kind != ExprKind::Int || off->ival != 0) when_id(d.f, id, off, r);
++            if (d.target || off->kind != ExprKind::Int || off->ival != 0) when_id(id, off);
+         };
+         for (Type* c : *cs) {
+             if (c->sd->poly_repeat) [[unlikely]] {
+@@ -8533,7 +8554,7 @@ void Parser::finish_polymorphism() {
+             if (d.target && c->sd != d.from->sd && !public_base(d.from, down ? d.target : c)) continue;
+             when_off(c->sd->class_id, dynamic_cast_offset(d, c, of, ot));
+         }
+-        return_body(d.f, r);
++        return_arms(d.f, r);
+     }
+     for (auto& [t, f] : ddel_funcs_) {
+         Vec<Type*>* cs = family(f, t);
+@@ -8557,10 +8578,10 @@ void Parser::finish_polymorphism() {
+                 Expr* obj = cast(var_node(f->params[1], f->params[1]->ty, loc), ptr(c));
+                 if (wb) obj = upcast(obj, wb);
+                 Expr* call = destroying_call(dd, tag, c, obj, loc);
+-                when_id(f, id, comma(cast(call, void_type), int_lit(1, int_type, loc)), r);
++                when_id(id, comma(cast(call, void_type), int_lit(1, int_type, loc)));
+             }
+         }
+-        return_body(f, r);
++        return_arms(f, r);
+     }
+     for (auto& [t, f] : mdel_funcs_) {
+         Vec<Type*>* cs = family(f, t);
+@@ -8587,10 +8608,10 @@ void Parser::finish_polymorphism() {
+             for (i32 id : ids_of(c)) {
+                 Expr* top = var_node(f->params[1], f->params[1]->ty, loc);
+                 Expr* rel = class_release(c, top, var_node(f->params[2], ulong_type, loc), false, false, loc);
+-                when_id(f, id, comma(cast(rel, void_type), int_lit(1, int_type, loc)), r);
++                when_id(id, comma(cast(rel, void_type), int_lit(1, int_type, loc)));
+             }
+         }
+-        return_body(f, r);
++        return_arms(f, r);
+     }
+     for (auto& [t, f] : dsize_funcs_) {
+         Vec<Type*>* cs = family(f, t);
+@@ -8598,15 +8619,15 @@ void Parser::finish_polymorphism() {
+         Expr* r = int_lit(t->size, ulong_type, loc);
+         for (Type* c : *cs)
+             if (c->sd != t->sd && c->size != t->size)
+-                for (i32 id : ids_of(c)) when_id(f, id, int_lit(c->size, ulong_type, loc), r);
+-        return_body(f, r);
++                for (i32 id : ids_of(c)) when_id(id, int_lit(c->size, ulong_type, loc));
++        return_arms(f, r);
+     }
+     if (dyn_typeid_ && (!dyn_typeid_->body || all)) {
+         Type* rt = dyn_typeid_->ty->base;
+         Expr* r = int_lit(0, rt, loc);
+         for (Type* c : poly_classes_)
+-            for (i32 id : ids_of(c)) when_id(dyn_typeid_, id, addr_of(typeid_object(c, loc)), r);
+-        return_body(dyn_typeid_, r);
++            for (i32 id : ids_of(c)) when_id(id, addr_of(typeid_object(c, loc)));
++        return_arms(dyn_typeid_, r);
+     }
+     list_poly_bases();
+     for (usize i = poly_epoch_ == polished_epoch_ ? dispatch_checked_ : 0; i < dispatch_order_.size(); ++i)

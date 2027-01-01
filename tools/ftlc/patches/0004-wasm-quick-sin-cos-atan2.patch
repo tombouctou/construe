@@ -1,0 +1,195 @@
+diff --git a/src/rt/runtime/math_trig2.c b/src/rt/runtime/math_trig2.c
+index 211b249..75b22a8 100644
+--- a/src/rt/runtime/math_trig2.c
++++ b/src/rt/runtime/math_trig2.c
+@@ -346,10 +346,69 @@ __attribute__((always_inline)) static const double* __ftl_128_over_pi_get(void)
+   }
+ __FTL_SINCOS_CORE(__ftl_sincos_hw, __builtin_ftl_fma, 1)
+ __FTL_SINCOS_CORE(__ftl_sincos_sw, __FTL_SW_FMA, 0)
++#if defined(__wasm__)
++/* WebAssembly has no fused multiply-add, and one in software costs about 20 operations. The quick versions below use
++   ordinary products, and Dekker's where the error of a product counts. The result stands if it rounds the same with a
++   margin above the errors of both versions; otherwise (about 1 in 300 calls) the exact version is called. So the bits
++   are those of the version with the instruction. */
++static inline double __ftl_two_prod_err(double a, double b, double p) {
++  double t = 0x1.0000002p27 * a, ah = t - (t - a), al = a - ah;
++  double v = 0x1.0000002p27 * b, bh = v - (v - b), bl = b - bh;
++  return ((ah * bh - p) + ah * bl + al * bh) + al * bl;
++}
++__attribute__((noinline)) static double __ftl_sincos_slow(double x, int mode, double* cp) {
++  return __ftl_sincos_sw(x, mode, cp);
++}
++__attribute__((always_inline)) static double __ftl_sincos_quick(double x, int mode, double* cp) {
++  int xe = (int)((*(unsigned long*)&x >> 52) & 0x7ff);
++  if (mode == 3 || xe < 1023 - 26 || xe >= 1023 + 14) return __ftl_sincos_slow(x, mode, cp);
++  double hh[2] = {0, 0};
++  if (xe < 1023 - 4) {
++    double x2 = x * x, x4 = x2 * x2;
++    if (mode != 1) {
++      double t = (x4 * (x2 * 0x1.71c24233f1bafp-19 + -0x1.a01a00e16af3ep-13)
++                  + (x2 * 0x1.111111110f491p-7 + -0x1.5555555555555p-3)) * (x * x2);
++      hh[0] = x + (t + t * 0x1p-49);
++      if (hh[0] != x + (t - t * 0x1p-49)) return __ftl_sincos_slow(x, mode, cp);
++    }
++    if (mode != 0) {
++      double t = (x4 * (x2 * 0x1.a00ffd769159ap-16 + -0x1.6c16c1508bff1p-10) + (x2 * 0x1.5555555555262p-5 + -0.5)) * x2;
++      hh[1] = 1.0 + (t + t * 0x1p-49);
++      if (hh[1] != 1.0 + (t - t * 0x1p-49)) return __ftl_sincos_slow(x, mode, cp);
++    }
++    if (mode == 2) *cp = hh[1];
++    return hh[mode == 1];
++  }
++  /* kd < 2^20: the products with the first two constants (33 bits) are exact, and so is their sum uh + ul */
++  double kd = (x * 0x1.45f306dc9c883p5 + 0x1.8p52) - 0x1.8p52;
++  double yh = x - kd * 0x1.921fb544p-6, ym = kd * 0x1.0b4611a6p-40;
++  double uh = yh - ym, ul = ((yh - uh) - ym) - kd * 0x1.3198a2e037073p-75;
++  unsigned k = (unsigned)(long)kd;
++  double u2 = uh * uh;
++  if (!(u2 >= 0x1p-200)) return __ftl_sincos_slow(x, mode, cp);
++  double s2 = (u2 * (u2 * -0x1.a01993d92f7d6p-13 + 0x1.11111111073bfp-7) + -0x1.5555555555555p-3) * (u2 * uh);
++  double c2 = u2 * -0.5 + u2 * u2 * (u2 * -0x1.6c165d375735dp-10 + 0x1.5555555549dbfp-5);
++  const struct __ftl_d2* tab = __ftl_sin_kpi128_get();
++  for (int j = 0; j < 2; j++)
++    if (mode == 2 || mode == j) {
++      const struct __ftl_d2 *a = tab + ((k + 64 * j) & 255), *b = tab + ((k + 64 * j + 64) & 255);
++      double p = b->hi * uh, h = a->hi + p;
++      double t = __ftl_two_prod_err(b->hi, uh, p) + (p - (h - a->hi)) + (b->lo * uh + a->lo);
++      double l = a->hi * c2 + (b->hi * s2 + (((b->hi - a->hi * uh) - b->hi * u2 * 0.5) * ul + t));
++      hh[j] = h + (l + h * 0x1p-62);
++      if (hh[j] != h + (l - h * 0x1p-62)) return __ftl_sincos_slow(x, mode, cp);
++    }
++  if (mode == 2) *cp = hh[1];
++  return hh[mode == 1];
++}
++#define __FTL_SINCOS_OTHER __ftl_sincos_quick
++#else
++#define __FTL_SINCOS_OTHER __ftl_sincos_sw
++#endif
+ double __ftl_sincos2(double x, double* c) {
+   return __FTL_IF_FMA(__ftl_sincos_hw(x, 2, c),
+       (__builtin_ftl_isa() & 512) || (__ftl_fma_hw ? __ftl_fma_hw : __ftl_fma_check()) == 2
+-          ? __ftl_sincos_hw(x, 2, c) : __ftl_sincos_sw(x, 2, c));
++          ? __ftl_sincos_hw(x, 2, c) : __FTL_SINCOS_OTHER(x, 2, c));
+ }
+ void sincos(double x, double* s, double* c) {
+   double co;
+@@ -357,9 +416,9 @@ void sincos(double x, double* s, double* c) {
+   *s = si;
+   *c = co;
+ }
+-__FTL_FMA_DISPATCH(double, sin, (double x), (x), __ftl_sincos_hw(x, 0, 0), __ftl_sincos_sw(x, 0, 0))
+-__FTL_FMA_DISPATCH(double, cos, (double x), (x), __ftl_sincos_hw(x, 1, 0), __ftl_sincos_sw(x, 1, 0))
+-__FTL_FMA_DISPATCH(double, tan, (double x), (x), __ftl_sincos_hw(x, 3, 0), __ftl_sincos_sw(x, 3, 0))
++__FTL_FMA_DISPATCH(double, sin, (double x), (x), __ftl_sincos_hw(x, 0, 0), __FTL_SINCOS_OTHER(x, 0, 0))
++__FTL_FMA_DISPATCH(double, cos, (double x), (x), __ftl_sincos_hw(x, 1, 0), __FTL_SINCOS_OTHER(x, 1, 0))
++__FTL_FMA_DISPATCH(double, tan, (double x), (x), __ftl_sincos_hw(x, 3, 0), __FTL_SINCOS_OTHER(x, 3, 0))
+ __attribute__((always_inline)) static const struct __ftl_d2* __ftl_atan_i64_get(void) {
+   static const struct __ftl_d2 t[65] = {
+   {0.0, 0.0}, {-0x1.220c39d4dff5p-61, 0x1.fff555bbb729bp-7}, {-0x1.5ec431444912cp-60, 0x1.ffd55bba97625p-6},
+@@ -509,14 +568,64 @@ __attribute__((always_inline)) static const struct __ftl_d2* __ftl_atan_i64_get(
+   }
+ __FTL_ATAN2_CORE(__ftl_atan2_hw, __builtin_ftl_fma)
+ __FTL_ATAN2_CORE(__ftl_atan2_sw, __FTL_SW_FMA)
+-__FTL_FMA_DISPATCH(double, atan2, (double y, double x), (y, x), __ftl_atan2_hw(y, x), __ftl_atan2_sw(y, x))
++#if defined(__wasm__)
++__attribute__((noinline)) static double __ftl_atan2_slow(double y, double x) { return __ftl_atan2_sw(y, x); }
++/* x times k, a number of 7 bits: the error of the product */
++static inline double __ftl_short_prod_err(double x, double k, double p) {
++  unsigned long b = *(unsigned long*)&x & 0xfffffffff8000000UL;
++  double h = *(double*)&b;
++  return (h * k - p) + (x - h) * k;
++}
++static inline struct __ftl_d2 __ftl_quick_add(struct __ftl_d2 a, struct __ftl_d2 b) {
++  double h = a.hi + b.hi, l = b.hi - (h - a.hi), rl = l + (a.lo + b.lo), rh = h + rl;
++  struct __ftl_d2 r = {rl - (rh - h), rh};
++  return r;
++}
++/* The arc tangent of (n + nl) / (d + dl), 0 < n <= d: the steps of __ftl_atan2_hw */
++__attribute__((always_inline)) static struct __ftl_d2 __ftl_atan_quick(double n, double nl, double d, double dl) {
++  unsigned idx = (unsigned)(64.0 * n / d + 0.5);
++  double k = (double)idx * 0x1.0p-6;
++  double nkh = n * k, nkl = __ftl_short_prod_err(n, k, nkh), dkh = d * k, dkl = __ftl_short_prod_err(d, k, dkh);
++  double t = n - dkh, ah = t - dkl, al = (-dkl - (ah - t)) + (nl - k * dl);
++  double bh = d + nkh, bl = (nkh - (bh - d)) + nkl + (k * nl + dl);
++  double qi = 1.0 / bh, q = ah * qi, p = bh * q;
++  double ql = qi * (((ah - p) - __ftl_two_prod_err(bh, q, p)) + (al - bl * q));
++  double s = q * q, s4 = s * s;
++  double d0 = s4 * (s * 0x1.c71c71c71c71cp-4 + -0x1.2492492492492p-3) + (s * 0x1.999999999999ap-3 + -0x1.5555555555555p-2);
++  struct __ftl_d2 e = {s * q * d0 + ((s4 - s) * ql + ql), q};
++  return __ftl_quick_add(__ftl_atan_i64_get()[idx], e);
++}
++__attribute__((always_inline)) static double __ftl_atan2_quick(double y, double x) {
++  unsigned long xb = *(unsigned long*)&x, yb = *(unsigned long*)&y;
++  int xs = (int)(xb >> 63), ys = (int)(yb >> 63);
++  unsigned long xa = xb & 0x7fffffffffffffffUL, ya = yb & 0x7fffffffffffffffUL;
++  int recip = xa < ya;
++  unsigned long mina = recip ? xa : ya, maxa = recip ? ya : xa;
++  unsigned mine = (unsigned)(mina >> 52), maxe = (unsigned)(maxa >> 52);
++  if (maxe > 0x7ffU - 128U || mine < 128U || maxe - mine > 54) return __ftl_atan2_slow(y, x);
++  struct __ftl_d2 r = __ftl_atan_quick(*(double*)&mina, 0, *(double*)&maxa, 0);
++  if (xs | recip) {
++    struct __ftl_d2 c = {0x1.1a62633145c07p-54, 0x1.921fb54442d18p0};
++    if (!recip) c.lo *= -2, c.hi *= -2;
++    else if (!xs) c.lo = -c.lo, c.hi = -c.hi;
++    r = __ftl_quick_add(c, r);
++  }
++  double v = r.hi + (r.lo + r.hi * 0x1p-63);
++  if (v != r.hi + (r.lo - r.hi * 0x1p-63)) return __ftl_atan2_slow(y, x);
++  return ((xs != ys) != recip) ? -v : v;
++}
++#define __FTL_ATAN2_OTHER __ftl_atan2_quick
++#else
++#define __FTL_ATAN2_OTHER __ftl_atan2_sw
++#endif
++__FTL_FMA_DISPATCH(double, atan2, (double y, double x), (y, x), __ftl_atan2_hw(y, x), __FTL_ATAN2_OTHER(y, x))
+ 
+ static double __ftl_atan_x(double x, int hw) {
+   unsigned long a = *(unsigned long*)&x & 0x7fffffffffffffffUL;
+   if (a <= 0x3e40000000000000UL) return __ftl_tiny(x);
+   if (a >= 0x434d02967c31cdb5UL && a <= 0x7ff0000000000000UL)
+     return x < 0 ? -0x1.921fb54442d18p+0 : 0x1.921fb54442d18p+0;
+-  return hw ? __ftl_atan2_hw(x, 1.0) : __ftl_atan2_sw(x, 1.0);
++  return hw ? __ftl_atan2_hw(x, 1.0) : __FTL_ATAN2_OTHER(x, 1.0);
+ }
+ __FTL_FMA_DISPATCH(double, atan, (double x), (x), __ftl_atan_x(x, 1), __ftl_atan_x(x, 0))
+ 
+@@ -611,8 +720,37 @@ static double __ftl_acos_x(double x, int hw) {
+   double h = 0x1.921fb54442d18p1 - r.hi;
+   return h + ((0x1.1a62633145c07p-53 - r.lo) - ((h - 0x1.921fb54442d18p1) + r.hi));
+ }
+-__FTL_FMA_DISPATCH(double, asin, (double x), (x), __ftl_asin_x(x, 1), __ftl_asin_x(x, 0))
+-__FTL_FMA_DISPATCH(double, acos, (double x), (x), __ftl_acos_x(x, 1), __ftl_acos_x(x, 0))
++#if defined(__wasm__)
++__attribute__((noinline)) static double __ftl_asin_slow(double x, int acos) {
++  return acos ? __ftl_acos_x(x, 0) : __ftl_asin_x(x, 0);
++}
++/* asin is the angle of (a, c), acos that of (c, a), c the root of 1 - a * a */
++__attribute__((always_inline)) static double __ftl_asin_quick(double x, int acos) {
++  double a = fabs(x);
++  if (!(a >= 0x1p-26 && a < 1)) return __ftl_asin_slow(x, acos);
++  double sh = a * a, sl = __ftl_two_prod_err(a, a, sh);
++  double t = 1.0 - sh, ul = ((1.0 - t) - sh) - sl, s = t + ul, slo = ul - (s - t);
++  double c = __builtin_sqrt(s), p = c * c, cl = (((s - p) - __ftl_two_prod_err(c, c, p)) + slo) / (2.0 * c);
++  int recip = c < a;
++  struct __ftl_d2 r = recip ? __ftl_atan_quick(c, cl, a, 0) : __ftl_atan_quick(a, 0, c, cl);
++  if (recip != acos) {
++    struct __ftl_d2 hp = {0x1.1a62633145c07p-54, 0x1.921fb54442d18p0}, m = {-r.lo, -r.hi};
++    r = __ftl_quick_add(hp, m);
++  }
++  if (acos && x < 0) {
++    double h = 0x1.921fb54442d18p1 - r.hi;
++    r.lo = (0x1.1a62633145c07p-53 - r.lo) - ((h - 0x1.921fb54442d18p1) + r.hi), r.hi = h;
++  }
++  double v = r.hi + (r.lo + r.hi * 0x1p-63);
++  if (v != r.hi + (r.lo - r.hi * 0x1p-63)) return __ftl_asin_slow(x, acos);
++  return !acos && x < 0 ? -v : v;
++}
++#define __FTL_ASIN_OTHER __ftl_asin_quick
++#else
++#define __FTL_ASIN_OTHER(x, acos) ((acos) ? __ftl_acos_x(x, 0) : __ftl_asin_x(x, 0))
++#endif
++__FTL_FMA_DISPATCH(double, asin, (double x), (x), __ftl_asin_x(x, 1), __FTL_ASIN_OTHER(x, 0))
++__FTL_FMA_DISPATCH(double, acos, (double x), (x), __ftl_acos_x(x, 1), __FTL_ASIN_OTHER(x, 1))
+ 
+ //@expand
+ #define __FTL_CBRT_CORE(name, FMA)                                                                      \
